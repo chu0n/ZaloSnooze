@@ -1,8 +1,8 @@
 #include "core.h"
 #include <shlobj.h>
 #include <shellapi.h>
-#include <netlistmgr.h>
 #include <algorithm>
+#include <map>
 #include <cwctype>
 #include <sstream>
 #include <functional>
@@ -160,17 +160,10 @@ void write_atomic(const fs::path& path, const std::wstring& text) {
             auto error = GetLastError();
             if (error != ERROR_FILE_NOT_FOUND && error != ERROR_PATH_NOT_FOUND)
                 fail(error_text(L"Read settings", error));
-            if (!MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_WRITE_THROUGH))
-                fail(error_text(L"Replace settings"));
-        } else if (!ReplaceFileW(path.c_str(), temp.c_str(), nullptr,
-                                 REPLACEFILE_IGNORE_MERGE_ERRORS, nullptr, nullptr)) {
-            auto error = GetLastError();
-            if (error != ERROR_NOT_SUPPORTED && error != ERROR_INVALID_FUNCTION)
-                fail(error_text(L"Replace settings", error));
-            if (!MoveFileExW(temp.c_str(), path.c_str(),
-                             MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-                fail(error_text(L"Replace settings"));
         }
+        if (!MoveFileExW(temp.c_str(), path.c_str(),
+                         MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+            fail(error_text(L"Replace settings"));
     } catch (...) {
         DeleteFileW(temp.c_str());
         throw;
@@ -224,25 +217,7 @@ static fs::path normalized(const fs::path& path) {
     return fs::absolute(path).lexically_normal();
 }
 bool same_installation(const fs::path& configured, const fs::path& running) {
-    auto a = normalized(configured), b = normalized(running);
-    if (equal(a.wstring(), b.wstring()))
-        return true;
-    auto folder = lower(b.parent_path().filename().wstring());
-    auto prefix = lower(a.stem().wstring()) + L"-";
-    if (!equal(a.filename().wstring(), b.filename().wstring()) ||
-        !equal(a.parent_path().wstring(), b.parent_path().parent_path().wstring()) ||
-        folder.find(prefix) != 0 || folder.size() <= prefix.size())
-        return false;
-    bool digit = false;
-    for (auto c : folder.substr(prefix.size())) {
-        if (c >= L'0' && c <= L'9')
-            digit = true;
-        else if (c == L'.' && digit)
-            digit = false;
-        else
-            return false;
-    }
-    return digit;
+    return equal(normalized(configured).wstring(), normalized(running).wstring());
 }
 std::wstring extract_exe(const std::wstring& command) {
     auto value = trim(expand(command));
@@ -275,34 +250,10 @@ std::wstring process_path(DWORD pid) {
     path.resize(size);
     return path;
 }
-InternetState internet_state() {
-    INetworkListManager* manager = nullptr;
-    if (FAILED(CoCreateInstance(CLSID_NetworkListManager, nullptr, CLSCTX_ALL,
-                                IID_INetworkListManager, reinterpret_cast<void**>(&manager))))
-        return InternetState::Unknown;
-    NLM_CONNECTIVITY connectivity = NLM_CONNECTIVITY_DISCONNECTED;
-    auto result = manager->GetConnectivity(&connectivity);
-    manager->Release();
-    if (FAILED(result))
-        return InternetState::Unknown;
-    return connectivity & (NLM_CONNECTIVITY_IPV4_INTERNET | NLM_CONNECTIVITY_IPV6_INTERNET)
-               ? InternetState::Online
-               : InternetState::Offline;
-}
 static void add_installation(std::vector<std::wstring>& paths, const std::wstring& candidate) {
-    auto match = std::find_if(paths.begin(), paths.end(), [&](const auto& path) {
-        return same_installation(path, candidate) || same_installation(candidate, path);
-    });
-    if (match == paths.end()) {
+    if (std::none_of(paths.begin(), paths.end(),
+                     [&](const auto& path) { return equal(path, candidate); }))
         paths.push_back(candidate);
-        return;
-    }
-    // Prefer the stable launcher over a versioned child, regardless of discovery order.
-    const auto chosen = same_installation(*match, candidate) ? *match : candidate;
-    *match = chosen;
-    paths.erase(std::remove_if(std::next(match), paths.end(),
-                               [&](const auto& path) { return same_installation(chosen, path); }),
-                paths.end());
 }
 bool zalo_executable(const std::wstring& path) {
     return !path.empty() && equal(fs::path(path).filename().wstring(), L"Zalo.exe") &&
@@ -366,7 +317,6 @@ Paths Paths::for_executable(const fs::path& exe) {
         trim(read_text(result.directory / L"installed.ini")) == L"ZaloSnooze.InstallMode=Installed";
     auto data = local_data();
     result.config = (result.installed ? data : result.directory) / L"ZaloSnooze.ini";
-    result.recovery = data / L"startup-state";
     return result;
 }
 ConfigLock::ConfigLock(const fs::path& path) {
@@ -430,8 +380,6 @@ void Config::load(const fs::path& path) {
                 launch_at_startup = equal(value, L"true");
             else if (key == L"minimizetotaskbar")
                 minimize_to_taskbar = equal(value, L"true");
-            else if (key == L"experimentalopacity")
-                experimental_opacity = equal(value, L"true");
         } catch (
             const std::exception&) { /* Malformed values keep defaults; unreadable files do not. */
         }
@@ -468,8 +416,7 @@ void Config::save(const fs::path& path) const {
         {L"MinWidth", std::to_wstring(min_width)},
         {L"MinHeight", std::to_wstring(min_height)},
         {L"LaunchAtStartup", launch_at_startup ? L"true" : L"false"},
-        {L"MinimizeToTaskbar", minimize_to_taskbar ? L"true" : L"false"},
-        {L"ExperimentalOpacity", experimental_opacity ? L"true" : L"false"}};
+        {L"MinimizeToTaskbar", minimize_to_taskbar ? L"true" : L"false"}};
     std::wstring output, line;
     std::wistringstream input(read_text(path));
     while (std::getline(input, line)) {
@@ -510,32 +457,15 @@ Config Config::resolved(const Paths& paths) const {
         result.log_file =
             normalized(log.is_absolute() ? log : paths.config.parent_path() / log).wstring();
         auto log_path = fs::weakly_canonical(result.log_file);
-        auto recovery = fs::weakly_canonical(paths.recovery);
-        auto inside = log_path;
-        while (!inside.empty()) {
-            if (equal(inside.wstring(), recovery.wstring()))
-                fail(L"Diagnostic logs cannot use the startup recovery folder.");
-            auto parent = inside.parent_path();
-            if (parent == inside)
-                break;
-            inside = parent;
-        }
         auto protected_file = [&](const fs::path& file) {
-            std::error_code error;
-            if (equal(log_path.wstring(), fs::weakly_canonical(file).wstring()) ||
-                fs::equivalent(log_path, file, error))
+            if (equal(log_path.wstring(), fs::weakly_canonical(file).wstring()))
                 fail(L"Diagnostic logs cannot overwrite settings or application files.");
         };
         protected_file(paths.config);
         protected_file(paths.exe);
         protected_file(paths.directory / L"installed.ini");
-        protected_file(paths.recovery.parent_path() / L"legacy-startup-shortcut.lnk");
         for (const auto& exe : result.executables)
             protected_file(exe);
-        if (fs::exists(log_path) && fs::exists(recovery))
-            for (const auto& file : fs::recursive_directory_iterator(recovery))
-                if (file.is_regular_file())
-                    protected_file(file.path());
     }
     return result;
 }

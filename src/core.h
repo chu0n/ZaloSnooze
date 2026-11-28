@@ -1,11 +1,9 @@
 #pragma once
 #include <windows.h>
 #include <filesystem>
-#include <map>
 #include <string>
 #include <vector>
 #include <stdexcept>
-#include <functional>
 
 namespace snooze {
 namespace fs = std::filesystem;
@@ -37,8 +35,6 @@ std::wstring join_list(const std::vector<std::wstring>& values);
 bool same_installation(const fs::path& configured, const fs::path& running);
 std::wstring extract_exe(const std::wstring& command);
 std::wstring process_path(DWORD pid);
-enum class InternetState { Offline, Online, Unknown };
-InternetState internet_state();
 std::vector<std::wstring> detect_zalo();
 std::vector<std::wstring> standard_zalo_paths();
 bool zalo_executable(const std::wstring& path);
@@ -48,7 +44,6 @@ struct Paths {
     fs::path exe;
     fs::path directory;
     fs::path config;
-    fs::path recovery;
     bool installed = false;
     static Paths for_executable(const fs::path& exe);
 };
@@ -66,7 +61,6 @@ struct Config {
     int grace = 45, maximum = 120, min_width = 350, min_height = 300;
     bool launch_at_startup = false;
     bool minimize_to_taskbar = false;
-    bool experimental_opacity = false;
     void load(const fs::path& path);
     void save(const fs::path& path) const;
     void validate() const;
@@ -84,7 +78,6 @@ struct WindowState {
     void request_result(bool accepted, ULONGLONG now);
 };
 bool main_window(const std::wstring& title, bool owned);
-int run_watcher(const Config& config, const Paths& paths, bool automatic_startup = false,
-                const std::function<InternetState()>& internet = {});
+int run_watcher(const Config& config, const Paths& paths, bool automatic_startup = false);
 int show_gui(const Paths& paths);
 } // namespace snooze

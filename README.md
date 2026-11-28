@@ -15,11 +15,11 @@ Nếu chưa có tệp tải xuống, hãy xem [hướng dẫn tự build](docs/D
 
 ## Sử dụng
 
-1. Mở ZaloSnooze và chọn **Bật tự khởi động**. Nếu được hỏi, chọn có cho phép ứng dụng thay Zalo quản lý việc tự khởi động hay không.
+1. Mở ZaloSnooze và chọn **Bật tự khởi động**. Nút này ghi cả mục khởi động của ứng dụng và trạng thái cho phép trong Windows, nên Task Manager và Settings > Startup apps hiển thị cùng một trạng thái.
 2. Nếu muốn giữ nút Zalo trên thanh tác vụ, bật tùy chọn thu nhỏ bên dưới nút chính. Nếu không, ZaloSnooze sẽ đưa Zalo vào khay hệ thống.
-3. Đóng cửa sổ cài đặt. Nếu Windows chưa báo có Internet khi đăng nhập, ZaloSnooze sẽ đợi trước khi mở Zalo.
+3. Đóng cửa sổ cài đặt.
 
-Tắt tự khởi động trong ZaloSnooze để khôi phục các mục khởi động mà ứng dụng đã thay đổi, nếu chúng không xung đột với thay đổi mới hơn. Với bản cài cho mọi tài khoản, mỗi người cần làm bước này trước khi gỡ cài đặt.
+ZaloSnooze chỉ quản lý mục khởi động của chính nó và giữ nguyên các mục khởi động của Zalo. Nếu Windows đã chặn khởi động, dòng trạng thái sẽ báo và **Công cụ → Startup Windows** mở danh sách cho phép.
 
 **Trợ giúp → Kiểm tra cập nhật** mở trang phát hành trên GitHub. ZaloSnooze không tự kiểm tra, tải xuống hoặc cài đặt bản cập nhật trong nền.
 
@@ -27,4 +27,4 @@ Tắt tự khởi động trong ZaloSnooze để khôi phục các mục khởi 
 
 Cửa sổ Zalo vẫn có thể lóe lên trước khi ZaloSnooze kịp xử lý. Ứng dụng không sửa tệp Zalo, không chèn mã và không chạy thường trực sau lần khởi động đầu tiên.
 
-[Xử lý sự cố](docs/DEBUGGING.md) · [Kiến trúc](docs/ARCHITECTURE.md) · [Giấy phép MIT](LICENSE)
+[Hướng dẫn tự build](docs/DEVELOPMENT.md) · [Giấy phép MIT](LICENSE)

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Startup handling is now just this app's own entry plus its Windows approval record. Zalo's own startup entries are no longer discovered, changed, or restored.
+- Removed the Experimental dialog, opacity suppression, the offline wait at sign-in, and the Restore action. Settings keys stay readable in `ZaloSnooze.ini`.
+- Smaller test suite, a single build workflow job, and generated release notes.
+
 ## 1.0.1
 
 - Turning startup on or off now writes the Windows startup approval record, so Task Manager and Settings > Startup apps follow the app instead of silently blocking sign-in startup.

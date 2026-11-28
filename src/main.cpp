@@ -39,11 +39,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
                  L"--uninstall-user.");
         if (command == L"--uninstall-user") {
             require_standard_user();
-            StartupLock lock;
             if (startup_registered(paths))
                 set_startup(paths, false);
-            if (startup_backup_exists(paths))
-                restore_zalo_startup(paths, startup_folder());
             return 0;
         }
         Config config;

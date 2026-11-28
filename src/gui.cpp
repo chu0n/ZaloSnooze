@@ -204,106 +204,6 @@ INT_PTR CALLBACK about_proc(HWND w, UINT message, WPARAM wp, LPARAM lp) {
     }
     return FALSE;
 }
-struct Advanced {
-    Config config;
-    const Paths* paths;
-    void localize(HWND w) {
-        SetWindowTextW(w, tr(config, L"Thử nghiệm", L"Experimental").c_str());
-        set(w, IDC_ADVNOTE,
-            tr(config, L"Mặc định phù hợp sử dụng bình thường. Tùy chỉnh có thể làm sai nhận diện.",
-               L"Defaults work for normal use. Overrides may prevent detection."));
-        set(w, 1201, tr(config, L"Lớp cửa sổ", L"Window class"));
-        set(w, 1202,
-            tr(config, L"Tên tiến trình (cách bằng dấu phẩy)", L"Process names (comma-separated)"));
-        set(w, 1203, tr(config, L"Thời gian ổn định (giây)", L"Quiet period (seconds)"));
-        set(w, 1204, tr(config, L"Giới hạn theo dõi (giây)", L"Watch limit (seconds)"));
-        set(w, 1205, tr(config, L"Rộng / cao tối thiểu", L"Minimum width / height"));
-        set(w, IDC_LOG, tr(config, L"Bật log chẩn đoán", L"Enable diagnostic log"));
-        set(w, IDC_OPACITY,
-            tr(config, L"Thử nghiệm giảm nháy (độ trong suốt)",
-               L"Experimental flicker suppression (opacity)"));
-        set(w, IDOK, tr(config, L"Lưu", L"Save"));
-        set(w, IDCANCEL, tr(config, L"Hủy", L"Cancel"));
-    }
-    static INT_PTR CALLBACK proc(HWND w, UINT message, WPARAM wp, LPARAM lp) {
-        auto* self = reinterpret_cast<Advanced*>(GetWindowLongPtrW(w, DWLP_USER));
-        if (message == WM_INITDIALOG) {
-            self = reinterpret_cast<Advanced*>(lp);
-            SetWindowLongPtrW(w, DWLP_USER, lp);
-            self->localize(w);
-            inherit_dialog_icons(w);
-            set(w, IDC_CLASS, self->config.window_class);
-            set(w, IDC_PROCESSES, join_list(self->config.processes));
-            set(w, IDC_GRACE, std::to_wstring(self->config.grace));
-            set(w, IDC_MAXIMUM, std::to_wstring(self->config.maximum));
-            set(w, IDC_WIDTH, std::to_wstring(self->config.min_width));
-            set(w, IDC_HEIGHT, std::to_wstring(self->config.min_height));
-            CheckDlgButton(w, IDC_LOG, self->config.log_file.empty() ? BST_UNCHECKED : BST_CHECKED);
-            CheckDlgButton(w, IDC_OPACITY,
-                           self->config.experimental_opacity ? BST_CHECKED : BST_UNCHECKED);
-            return TRUE;
-        }
-        if (!self)
-            return FALSE;
-        try {
-            if (message == WM_COMMAND) {
-                switch (LOWORD(wp)) {
-                case IDOK: {
-                    Config updated = self->config;
-                    updated.window_class = trim(text(w, IDC_CLASS));
-                    updated.processes = split_list(text(w, IDC_PROCESSES));
-                    auto number = [&](int id) {
-                        auto s = trim(text(w, id));
-                        size_t end = 0;
-                        int n = std::stoi(s, &end);
-                        if (end != s.size())
-                            fail(L"Enter a valid positive integer.");
-                        return n;
-                    };
-                    updated.grace = number(IDC_GRACE);
-                    updated.maximum = number(IDC_MAXIMUM);
-                    updated.min_width = number(IDC_WIDTH);
-                    updated.min_height = number(IDC_HEIGHT);
-                    if (IsDlgButtonChecked(w, IDC_LOG) == BST_CHECKED) {
-                        if (updated.log_file.empty())
-                            updated.log_file = L"ZaloSnooze.log";
-                    } else
-                        updated.log_file.clear();
-                    updated.experimental_opacity =
-                        IsDlgButtonChecked(w, IDC_OPACITY) == BST_CHECKED;
-                    if (updated.experimental_opacity && !self->config.experimental_opacity &&
-                        MessageBoxW(w,
-                                    tr(updated,
-                                       L"Tính năng này có thể để cửa sổ trong suốt nếu app bị buộc "
-                                       L"tắt. Bật thử nghiệm?",
-                                       L"Force-closing the helper can leave Zalo transparent. "
-                                       L"Enable experimental opacity suppression?")
-                                        .c_str(),
-                                    L"ZaloSnooze",
-                                    MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES)
-                        return TRUE;
-                    updated.resolved(*self->paths);
-                    updated.save(self->paths->config);
-                    self->config = updated;
-                    EndDialog(w, IDOK);
-                    return TRUE;
-                }
-                case IDCANCEL:
-                    EndDialog(w, IDCANCEL);
-                    return TRUE;
-                }
-            }
-            if (message == WM_CLOSE) {
-                EndDialog(w, IDCANCEL);
-                return TRUE;
-            }
-        } catch (const std::exception& error) {
-            show_error(w, error);
-            return TRUE;
-        }
-        return FALSE;
-    }
-};
 struct Settings {
     Config config;
     const Paths* paths;
@@ -394,8 +294,8 @@ struct Settings {
                         self->automatic ? std::vector<std::wstring>{} : self->installations;
                     if (self->automatic && !updated.processes.empty())
                         fail(tr(updated,
-                                L"Xóa tên tiến trình trong Thử nghiệm trước khi bật tự tìm.",
-                                L"Clear process overrides in Experimental before using automatic "
+                                L"Xóa ProcessName trong ZaloSnooze.ini trước khi bật tự tìm.",
+                                L"Clear ProcessName in ZaloSnooze.ini before using automatic "
                                 L"detection."));
                     if (!self->automatic && updated.executables.empty() &&
                         updated.processes.empty())
@@ -613,10 +513,8 @@ struct Main {
                      L"this window."));
         Config resolved;
         std::wstring configuration_error;
-        bool backup = false;
         try {
             resolved = config.resolved(paths);
-            backup = startup_backup_exists(paths);
         } catch (const std::exception& error) {
             configuration_error = wide(error.what());
         }
@@ -667,10 +565,6 @@ struct Main {
         AppendMenuW(file, MF_STRING, IDM_EXIT, tr(config, L"Thoát", L"Exit").c_str());
         AppendMenuW(tools, MF_STRING, IDM_SETTINGS,
                     tr(config, L"Vị trí Zalo...", L"Zalo locations...").c_str());
-        AppendMenuW(tools, MF_STRING | (backup ? MF_ENABLED : MF_GRAYED), IDM_RESTORE,
-                    tr(config, L"Khôi phục startup Zalo...", L"Restore Zalo startup...").c_str());
-        AppendMenuW(tools, MF_STRING, IDC_ADVANCED,
-                    tr(config, L"Thử nghiệm...", L"Experimental...").c_str());
         AppendMenuW(tools, MF_STRING, IDM_WINDOWS_STARTUP,
                     tr(config, L"Startup Windows...", L"Windows startup settings...").c_str());
         AppendMenuW(language, MF_STRING | (english(config) ? 0 : MF_CHECKED), IDM_VI,
@@ -806,17 +700,6 @@ struct Main {
                     }
                     return TRUE;
                 }
-                case IDC_ADVANCED: {
-                    Advanced advanced{self->config, &self->paths};
-                    if (DialogBoxParamW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDD_ADVANCED),
-                                        w, Advanced::proc,
-                                        reinterpret_cast<LPARAM>(&advanced)) == IDOK) {
-                        self->config = advanced.config;
-                        self->result.clear();
-                        self->refresh(w);
-                    }
-                    return TRUE;
-                }
                 case IDM_FOLDER:
                     fs::create_directories(self->paths.config.parent_path());
                     open_target(w, self->paths.config.parent_path().wstring());
@@ -866,26 +749,6 @@ struct Main {
                         open_target(w, url + L"/releases");
                     return TRUE;
                 }
-                case IDM_RESTORE:
-                    if (!startup_backup_exists(self->paths))
-                        return TRUE;
-                    if (MessageBoxW(w,
-                                    tr(self->config,
-                                       L"Tắt tự khởi động của ZaloSnooze và khôi phục startup gốc "
-                                       L"của Zalo?",
-                                       L"Turn off ZaloSnooze automatic startup and restore Zalo's "
-                                       L"original startup entries?")
-                                        .c_str(),
-                                    L"ZaloSnooze",
-                                    MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES) {
-                        configure_startup(w, self->paths, self->config, false);
-                        self->result =
-                            tr(self->config,
-                               L"Đã khôi phục startup Zalo. Tự khởi động của công cụ đã tắt.",
-                               L"Zalo startup restored. This helper's automatic startup is off.");
-                        self->refresh(w);
-                    }
-                    return TRUE;
                 case IDM_EXIT:
                 case IDCANCEL:
                     EndDialog(w, 0);
@@ -910,31 +773,7 @@ void configure_startup(HWND owner, const Paths& paths, Config& config, bool enab
     ConfigLock settings(paths.config);
     config = Config{};
     config.load(paths.config);
-    std::vector<StartupEntry> handoff;
-    if (enabled) {
-        auto entries = find_zalo_startup();
-        if (!entries.empty()) {
-            std::wstring prompt = tr(config, L"Zalo đã có các mục startup sau:\n",
-                                     L"Zalo already has these startup entries:\n");
-            for (const auto& entry : entries)
-                prompt += L"\n• " + entry.name;
-            prompt += tr(config,
-                         L"\n\nCho phép ZaloSnooze tắt các mục này và quản lý startup? Chọn Không "
-                         L"để giữ nguyên; Hủy để không bật.",
-                         L"\n\nLet ZaloSnooze disable these entries and handle startup? No leaves "
-                         L"them unchanged; Cancel does not enable startup.");
-            int answer = MessageBoxW(owner, prompt.c_str(), L"ZaloSnooze",
-                                     MB_YESNOCANCEL | MB_ICONQUESTION | MB_DEFBUTTON2);
-            if (answer == IDCANCEL)
-                return;
-            if (answer == IDYES)
-                handoff = entries;
-        }
-    }
-    StartupLock lock;
-    apply_startup(paths, config, enabled, handoff);
-    if (enabled)
-        remove_legacy_shortcut(paths, startup_folder());
+    apply_startup(paths, config, enabled);
     if (enabled && !owner && startup_state(paths) != StartupState::On)
         MessageBoxW(
             nullptr,

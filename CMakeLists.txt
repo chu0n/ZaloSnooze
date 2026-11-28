@@ -32,7 +32,3 @@ add_executable(snooze_tests .dev/tests/native_tests.cpp src/gui.cpp resources/ap
 target_link_libraries(snooze_tests PRIVATE snooze_core)
 target_link_options(snooze_tests PRIVATE -municode -static -static-libgcc -static-libstdc++)
 add_test(NAME native COMMAND snooze_tests)
-add_executable(tray_fixture WIN32 .dev/tests/tray_fixture.cpp)
-target_compile_definitions(tray_fixture PRIVATE UNICODE _UNICODE NOMINMAX)
-target_link_options(tray_fixture PRIVATE -municode -static -static-libgcc -static-libstdc++)
-target_link_libraries(tray_fixture PRIVATE user32 shell32)

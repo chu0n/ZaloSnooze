@@ -15,11 +15,11 @@ If no download is available yet, follow the [build guide](docs/DEVELOPMENT.md). 
 
 ## Use
 
-1. Open ZaloSnooze and select **Enable automatic startup**. If prompted, choose whether ZaloSnooze should take over Zalo’s existing startup entries.
+1. Open ZaloSnooze and select **Enable automatic startup**. The button writes both this app's startup entry and the Windows approval record, so Task Manager and Settings > Startup apps show the same state.
 2. If you want Zalo to stay on the taskbar, select the minimize option under the main button. Otherwise, ZaloSnooze sends it to the tray.
-3. Close Settings. If Windows has no Internet access at sign-in, ZaloSnooze waits until Windows reports a connection before starting Zalo.
+3. Close Settings.
 
-Disable automatic startup in ZaloSnooze to restore the entries it changed, unless they conflict with newer changes. For an all-user install, each user should do this before uninstalling.
+ZaloSnooze manages only its own startup entry and leaves Zalo's own entries untouched. When Windows has blocked startup, the status line says so and **Tools → Windows startup settings** opens the approval list.
 
 **Help → Check for updates** opens the project’s GitHub Releases page. ZaloSnooze does not check, download, or install updates in the background.
 
@@ -27,4 +27,4 @@ Disable automatic startup in ZaloSnooze to restore the entries it changed, unles
 
 Zalo’s window may flash before the helper can act. ZaloSnooze does not modify Zalo files, inject code, or keep running after its one-time startup check.
 
-[Troubleshooting](docs/DEBUGGING.md) · [Architecture](docs/ARCHITECTURE.md) · [MIT License](LICENSE)
+[Build guide](docs/DEVELOPMENT.md) · [MIT License](LICENSE)

@@ -3,62 +3,17 @@
 #include "version.h"
 #include <tlhelp32.h>
 #include <algorithm>
+#include <map>
 #include <set>
 
 namespace snooze {
 namespace {
-struct Opacity {
-    DWORD pid = 0, color = 0, flags = 0;
-    BYTE alpha = 255;
-    bool active = false;
-    bool same(HWND window) const {
-        DWORD current = 0;
-        GetWindowThreadProcessId(window, &current);
-        return current == pid;
-    }
-    void suppress(HWND window) {
-        if (!same(window) || !(GetWindowLongW(window, GWL_EXSTYLE) & WS_EX_LAYERED))
-            return;
-        COLORREF current_color;
-        BYTE current_alpha;
-        DWORD current_flags;
-        if (!GetLayeredWindowAttributes(window, &current_color, &current_alpha, &current_flags))
-            return;
-        if (active && current_alpha == 0 && current_color == color &&
-            current_flags == (flags | LWA_ALPHA))
-            return;
-        color = current_color;
-        alpha = current_alpha;
-        flags = current_flags;
-        active = SetLayeredWindowAttributes(window, color, 0, flags | LWA_ALPHA);
-    }
-    bool restore(HWND window) {
-        if (!active || !same(window) || !(GetWindowLongW(window, GWL_EXSTYLE) & WS_EX_LAYERED)) {
-            active = false;
-            return true;
-        }
-        COLORREF current_color;
-        BYTE current_alpha;
-        DWORD current_flags;
-        if (!GetLayeredWindowAttributes(window, &current_color, &current_alpha, &current_flags))
-            return false;
-        if (current_alpha == 0 && current_color == color && current_flags == (flags | LWA_ALPHA))
-            if (!SetLayeredWindowAttributes(window, color, alpha, flags))
-                return false;
-        active = false;
-        return true;
-    }
-};
-struct Tracked {
-    WindowState state;
-    Opacity opacity;
-};
 struct Watcher {
     Config config;
     DWORD session = 0;
     ULONGLONG start = 0;
     std::map<DWORD, std::wstring> processes;
-    std::map<HWND, Tracked> windows;
+    std::map<HWND, WindowState> windows;
     std::set<HWND> seen;
     std::set<DWORD> rejected;
     HWINEVENTHOOK hook = nullptr, names = nullptr;
@@ -71,8 +26,6 @@ struct Watcher {
             UnhookWinEvent(hook);
         if (names)
             UnhookWinEvent(names);
-        for (auto& entry : windows)
-            entry.second.opacity.restore(entry.first);
     }
     void log(const std::wstring& text) const {
         if (config.log_file.empty())
@@ -187,7 +140,7 @@ struct Watcher {
         GetWindowTextW(window, title, 512);
         GetClassNameW(window, cls, 256);
         auto old = windows.find(window);
-        bool known = old != windows.end() && old->second.state.pid == pid;
+        bool known = old != windows.end() && old->second.pid == pid;
         if (GetWindow(window, GW_OWNER) || (!known && !main_window(title, false)))
             return;
         if (!config.window_class.empty() && !equal(config.window_class, L"none") &&
@@ -209,25 +162,14 @@ struct Watcher {
         bool shown = IsWindowVisible(window);
         bool visible = shown && !(config.minimize_to_taskbar && iconic);
         if (!known) {
-            if (old != windows.end()) {
-                old->second.opacity.restore(window);
+            if (old != windows.end())
                 windows.erase(old);
-            }
-            Tracked tracked;
-            tracked.state = WindowState(pid, initial && enumeration && !visible &&
-                                                 (!config.minimize_to_taskbar || shown));
-            tracked.opacity.pid = pid;
-            windows.emplace(window, tracked);
+            windows.emplace(window, WindowState(pid, initial && enumeration && !visible &&
+                                                         (!config.minimize_to_taskbar || shown)));
         }
-        auto& tracked = windows.at(window);
-        auto& state = tracked.state;
+        auto& state = windows.at(window);
         if (enumeration)
             seen.insert(window);
-        if (!finishing && state.hides < 3 && config.experimental_opacity &&
-            !config.minimize_to_taskbar)
-            tracked.opacity.suppress(window);
-        else
-            tracked.opacity.restore(window);
         saw_window = true;
         if (config.minimize_to_taskbar && !shown) {
             state.stable = false;
@@ -291,7 +233,6 @@ struct Watcher {
             fail(error_text(L"Inspect windows"));
         for (auto i = windows.begin(); i != windows.end();) {
             if (!seen.count(i->first)) {
-                i->second.opacity.restore(i->first);
                 i = windows.erase(i);
             } else
                 ++i;
@@ -304,12 +245,12 @@ struct Watcher {
         for (const auto& target : targets) {
             bool found = false;
             for (const auto& window : windows) {
-                auto process = processes.find(window.second.state.pid);
+                auto process = processes.find(window.second.pid);
                 if (process == processes.end())
                     continue;
                 if (!target_matches(target, process->second))
                     continue;
-                if (!window.second.state.stable)
+                if (!window.second.stable)
                     return false;
                 found = true;
             }
@@ -372,11 +313,7 @@ struct Watcher {
         finishing = true;
         gather();
         scan();
-        bool restored = true;
-        for (auto& entry : windows)
-            if (!entry.second.opacity.restore(entry.first))
-                restored = false;
-        int result = launched && restored && settled() ? 0 : 1;
+        int result = launched && settled() ? 0 : 1;
         log(result == 0
                 ? (config.minimize_to_taskbar
                        ? L"Success: matching Zalo processes remain running with minimized taskbar "
@@ -389,8 +326,7 @@ struct Watcher {
 };
 Watcher* Watcher::active = nullptr;
 } // namespace
-int run_watcher(const Config& config, const Paths& paths, bool automatic_startup,
-                const std::function<InternetState()>& internet) {
+int run_watcher(const Config& config, const Paths& paths, bool automatic_startup) {
     Handle mutex(CreateMutexW(nullptr, FALSE, L"Local\\ZaloSnooze.Watcher"));
     if (!mutex.value)
         fail(error_text(L"Create watcher lock"));
@@ -408,28 +344,8 @@ int run_watcher(const Config& config, const Paths& paths, bool automatic_startup
         fail(L"Zalo was not found. Open Settings and choose Zalo.exe.");
     Watcher watcher(std::move(resolved));
     if (automatic_startup) {
-        bool waited = false;
-        auto state = InternetState::Unknown;
-        while (startup_enabled(paths)) {
-            state = internet ? internet() : internet_state();
-            if (state != InternetState::Offline)
-                break;
-            if (!waited) {
-                watcher.log(L"Automatic startup is waiting for Windows to report Internet access.");
-                waited = true;
-            }
-            Sleep(1000);
-        }
-        if (!startup_enabled(paths)) {
-            watcher.log(
-                L"Automatic startup cancelled before launch: registration or approval changed.");
+        if (!startup_enabled(paths))
             return 0;
-        }
-        if (state == InternetState::Unknown)
-            watcher.log(
-                L"Windows Internet state is unavailable; using bounded window observation.");
-        else if (waited)
-            watcher.log(L"Internet access is available; starting bounded window observation.");
         Config current;
         current.load(paths.config);
         watcher.config = current.resolved(paths);
