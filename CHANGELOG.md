@@ -1,11 +1,11 @@
 # Changelog
 
-## Unreleased
+## 1.2.0
 
 - Running Setup over an existing install now updates or repairs it in place: the app, shortcuts, and uninstaller are refreshed, and your current choices (tray or taskbar, update checks) are kept. The tasks page only appears for a fresh install.
 - **Tools → Restore Zalo startup** puts Zalo's own startup entries back without uninstalling, and `--restore-zalo-startup` does it for scripts.
 - The backup of those entries is a small readable file with a header, written atomically, without duplicates, and deleted once Zalo owns the entries again. Values that exist again are left alone instead of overwritten.
-- The Zalo locations and About windows are as tight as the main window: smaller buttons, no blank margins.
+- The Zalo locations and About windows are tighter: both measure their own text and use normal button heights, so no clipped labels or blank margins in either language.
 
 ## 1.1.0
 
