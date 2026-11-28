@@ -1,4 +1,3 @@
-#Requires -Version 7.0
 [CmdletBinding()]
 param([string]$Msys2Root, [string]$InnoCompiler, [string]$Tag)
 $ErrorActionPreference = 'Stop'
@@ -49,7 +48,10 @@ try {
 $assets = @((Join-Path $release "ZaloSnooze-$version-Setup.exe"), $zip)
 foreach ($file in $assets) {
     $item = Get-Item -LiteralPath $file
-    $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+    $sha = [Security.Cryptography.SHA256]::Create()
+    $stream = [IO.File]::OpenRead($file)
+    try { $hash = ([BitConverter]::ToString($sha.ComputeHash($stream))).Replace('-', '').ToLowerInvariant() }
+    finally { $stream.Dispose(); $sha.Dispose() }
     Write-Host ('{0}  {1} bytes  sha256:{2}' -f $item.Name, $item.Length, $hash)
 }
 Write-Host ('Runtime DLLs: ' + ($dlls -join ', '))

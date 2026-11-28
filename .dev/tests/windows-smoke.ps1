@@ -1,4 +1,3 @@
-#Requires -Version 7.0
 param(
     [string]$Executable = (Join-Path (Split-Path $PSScriptRoot -Parent) 'build\ZaloSnooze.exe')
 )
