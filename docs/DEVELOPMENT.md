@@ -57,14 +57,14 @@ Pushes to `main` and pull requests only build and test. The tag workflow refuses
 | --- | --- |
 | `src/core.*` | Settings, Zalo discovery, storage identity, window state |
 | `src/watcher.cpp` | One observation of Zalo: hide to tray or minimize to taskbar |
-| `src/startup.*` | `Run` value, Windows approval record, Zalo's own startup entries |
+| `src/startup.*` | `Run` value, Windows approval record, the backup of Zalo's own startup entries |
 | `src/update.*` | GitHub release check, download, SHA-256 check, installer launch |
 | `src/gui.cpp` | Settings window, menus, About, prompts |
 | `src/main.cpp` | Command routing and the top-level error box |
 
 Settings live beside the executable, or in Local AppData when the `installed.ini` marker is present. Keys: `ZaloExe`, `ProcessName`, `Language`, `WindowClass`, `LogFile`, `GraceSeconds`, `MaxSeconds`, `MinWidth`, `MinHeight`, `LaunchAtStartup`, `MinimizeToTaskbar`, `UpdateCheck`, `UpdateFrequency` (`launch`, `daily`, `weekly`), `LastUpdateCheck`.
 
-Commands: `--settings` opens the window, `--run` watches once, `--startup` is the sign-in entry, `--enable-startup` runs setup, `--install-options --taskbar=0|1 --updates=0|1` applies the installer choices, `--uninstall-user` removes startup and puts Zalo entries back.
+Commands: `--settings` opens the window, `--run` watches once, `--startup` is the sign-in entry, `--enable-startup` runs setup, `--install-options --taskbar=0|1 --updates=0|1` applies the installer choices, `--uninstall-user` removes startup and puts Zalo entries back, `--restore-zalo-startup` only puts Zalo entries back.
 
 ## Update security
 

@@ -78,10 +78,20 @@ bool zalo_entry(const Config& targets, const std::wstring& executable) {
     return targets.executables.empty() && zalo_executable(executable);
 }
 
-// Zalo's Run values removed by this app, kept so uninstall can put them back.
+// Zalo's own Run values that this app disabled, kept so they can be put back later.
+struct ZaloBackup {
+    std::wstring name;
+    DWORD type = 0;
+    std::vector<BYTE> data;
+};
+
 fs::path zalo_backup_path() {
     return local_data() / L"zalo-startup-backup.ini";
 }
+
+constexpr auto backup_header =
+    L"# Hold the Zalo startup entries that ZaloSnooze disabled.\r\n"
+    L"# One entry per line: name|registry type|data in hex.\r\n";
 
 std::wstring hex(const std::vector<BYTE>& data) {
     const wchar_t* digits = L"0123456789abcdef";
@@ -111,6 +121,45 @@ std::vector<BYTE> unhex(const std::wstring& text) {
         data.push_back(static_cast<BYTE>((high << 4) | low));
     }
     return data;
+}
+
+std::vector<ZaloBackup> read_zalo_backup() {
+    std::vector<ZaloBackup> entries;
+    std::wistringstream input(read_text(zalo_backup_path()));
+    std::wstring line;
+    while (std::getline(input, line)) {
+        auto clean = trim(line);
+        if (!clean.empty() && clean.front() == L'\ufeff')
+            clean.erase(0, 1);
+        auto first = clean.find(L'|');
+        auto second = first == std::wstring::npos ? first : clean.find(L'|', first + 1);
+        if (clean.empty() || clean[0] == L'#' || first == std::wstring::npos ||
+            second == std::wstring::npos)
+            continue;
+        ZaloBackup entry;
+        entry.name = clean.substr(0, first);
+        entry.data = unhex(clean.substr(second + 1));
+        try {
+            entry.type = static_cast<DWORD>(std::stoul(clean.substr(first + 1, second - first - 1)));
+        } catch (const std::exception&) {
+            continue;
+        }
+        if (entry.name.empty() || entry.data.empty())
+            continue;
+        entries.push_back(entry);
+    }
+    return entries;
+}
+
+void write_zalo_backup(const std::vector<ZaloBackup>& entries) {
+    if (entries.empty()) {
+        DeleteFileW(zalo_backup_path().c_str());
+        return;
+    }
+    std::wstring text = backup_header;
+    for (const auto& entry : entries)
+        text += entry.name + L"|" + std::to_wstring(entry.type) + L"|" + hex(entry.data) + L"\r\n";
+    write_atomic(zalo_backup_path(), text);
 }
 } // namespace
 
@@ -254,7 +303,7 @@ std::vector<ZaloStartupEntry> find_zalo_startup(const Config& targets) {
 }
 
 void disable_zalo_startup(const std::vector<ZaloStartupEntry>& entries) {
-    std::wstring records;
+    auto backup = read_zalo_backup();
     for (const auto& entry : entries) {
         HKEY key = nullptr;
         if (RegOpenKeyExW(HKEY_CURRENT_USER, run_key, 0,
@@ -268,54 +317,53 @@ void disable_zalo_startup(const std::vector<ZaloStartupEntry>& entries) {
                 RegQueryValueExW(key, entry.name.c_str(), nullptr, &type, data.data(), &size);
         if (status == ERROR_SUCCESS) {
             data.resize(size);
-            records += entry.name + L"|" + std::to_wstring(type) + L"|" + hex(data) + L"\r\n";
+            // The oldest copy of a name is the original value; later runs must not overwrite it.
+            bool saved = std::any_of(backup.begin(), backup.end(), [&](const ZaloBackup& record) {
+                return equal(record.name, entry.name);
+            });
+            if (!saved)
+                backup.push_back({entry.name, type, data});
         }
         status = RegDeleteValueW(key, entry.name.c_str());
         RegCloseKey(key);
         if (status != ERROR_SUCCESS && status != ERROR_FILE_NOT_FOUND)
             fail(error_text(L"Disable Zalo startup", status));
     }
-    if (!records.empty())
-        write_atomic(zalo_backup_path(), read_text(zalo_backup_path()) + records);
+    write_zalo_backup(backup);
 }
 
-void restore_zalo_startup() {
-    auto path = zalo_backup_path();
-    auto text = read_text(path);
-    if (text.empty())
-        return;
-    std::wistringstream input(text);
-    std::wstring line;
-    while (std::getline(input, line)) {
-        auto clean = trim(line);
-        auto first = clean.find(L'|');
-        auto second = first == std::wstring::npos ? first : clean.find(L'|', first + 1);
-        if (first == std::wstring::npos || second == std::wstring::npos)
-            continue;
-        auto name = clean.substr(0, first);
-        auto data = unhex(clean.substr(second + 1));
-        DWORD type = 0;
-        try {
-            type = static_cast<DWORD>(std::stoul(clean.substr(first + 1, second - first - 1)));
-        } catch (const std::exception&) {
-            continue;
-        }
-        if (name.empty() || data.empty())
-            continue;
+int zalo_backup_size() {
+    return static_cast<int>(read_zalo_backup().size());
+}
+
+int restore_zalo_startup() {
+    auto backup = read_zalo_backup();
+    std::vector<ZaloBackup> pending;
+    int restored = 0;
+    for (const auto& record : backup) {
         HKEY key = nullptr;
         if (RegCreateKeyExW(HKEY_CURRENT_USER, run_key, 0, nullptr, 0,
                             KEY_QUERY_VALUE | KEY_SET_VALUE, nullptr, &key, nullptr) !=
             ERROR_SUCCESS)
             fail(error_text(L"Open startup settings"));
-        DWORD present = 0, size = 0;
-        auto status = RegQueryValueExW(key, name.c_str(), nullptr, &present, nullptr, &size);
-        // Only fill in missing values; anything newer stays as the user left it.
-        if (status == ERROR_FILE_NOT_FOUND)
-            RegSetValueExW(key, name.c_str(), 0, type, data.data(),
-                           static_cast<DWORD>(data.size()));
+        DWORD type = 0, size = 0;
+        auto status = RegQueryValueExW(key, record.name.c_str(), nullptr, &type, nullptr, &size);
+        // A value that exists again belongs to the user or to a fresh Zalo install, so it wins.
+        if (status == ERROR_FILE_NOT_FOUND) {
+            auto written = RegSetValueExW(key, record.name.c_str(), 0, record.type,
+                                          record.data.data(),
+                                          static_cast<DWORD>(record.data.size()));
+            if (written == ERROR_SUCCESS)
+                ++restored;
+            else
+                pending.push_back(record);
+        } else if (status != ERROR_SUCCESS) {
+            pending.push_back(record);
+        }
         RegCloseKey(key);
     }
-    DeleteFileW(path.c_str());
+    write_zalo_backup(pending);
+    return restored;
 }
 
 void apply_startup(const Paths& paths, Config& config, bool enabled) {

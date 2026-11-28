@@ -131,8 +131,14 @@ HICON action_icon(wchar_t glyph, int size) {
         fail(L"Cannot finish a Windows action icon.");
     return icon;
 }
-void fit_main_dialog(HWND w, int height) {
-    RECT rect{0, 0, 320, height};
+void place_control(HWND w, int id, int x, int y, int width, int height) {
+    RECT r{x, y, x + width, y + height};
+    MapDialogRect(w, &r);
+    SetWindowPos(GetDlgItem(w, id), nullptr, r.left, r.top, r.right - r.left, r.bottom - r.top,
+                 SWP_NOZORDER);
+}
+void fit_dialog(HWND w, int width, int height) {
+    RECT rect{0, 0, width, height};
     MapDialogRect(w, &rect);
     using Adjust = BOOL(WINAPI*)(LPRECT, DWORD, BOOL, DWORD, UINT);
     auto address = GetProcAddress(GetModuleHandleW(L"user32.dll"), "AdjustWindowRectExForDpi");
@@ -146,62 +152,82 @@ void fit_main_dialog(HWND w, int height) {
     SetWindowPos(w, nullptr, 0, 0, rect.right - rect.left, rect.bottom - rect.top,
                  SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
+// Height of a wrapped label in dialog units: one line is 10 units only when the font is ten
+// dialog units tall, which it usually is not.
+int label_height(HWND w, int id, int width) {
+    RECT units{0, 0, 100, 10};
+    MapDialogRect(w, &units);
+    HWND control = GetDlgItem(w, id);
+    HDC dc = GetDC(control);
+    auto old =
+        SelectObject(dc, reinterpret_cast<HFONT>(SendMessageW(control, WM_GETFONT, 0, 0)));
+    RECT rect{0, 0, width * units.right / 100, 0};
+    auto value = text(w, id);
+    DrawTextW(dc, value.c_str(), -1, &rect, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
+    TEXTMETRICW metrics{};
+    GetTextMetricsW(dc, &metrics);
+    SelectObject(dc, old);
+    ReleaseDC(control, dc);
+    LONG line = std::max(1L, metrics.tmHeight);
+    int lines = static_cast<int>((rect.bottom + line - 1) / line);
+    int per_line = static_cast<int>((10 * line + units.bottom / 2) / units.bottom);
+    return std::max(1, lines) * std::max(1, per_line);
+}
 void layout_main(HWND w) {
     RECT units{0, 0, 100, 10};
     MapDialogRect(w, &units);
-    auto measure = [&](int id, int width) {
-        HWND control = GetDlgItem(w, id);
-        HDC dc = GetDC(control);
-        auto old =
-            SelectObject(dc, reinterpret_cast<HFONT>(SendMessageW(control, WM_GETFONT, 0, 0)));
-        RECT rect{0, 0, width * units.right / 100, 0};
-        auto value = text(w, id);
-        DrawTextW(dc, value.c_str(), -1, &rect, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
-        TEXTMETRICW metrics{};
-        GetTextMetricsW(dc, &metrics);
-        SelectObject(dc, old);
-        ReleaseDC(control, dc);
-        return 10 *
-               std::max(1L, (rect.bottom + metrics.tmHeight - 1) / std::max(1L, metrics.tmHeight));
-    };
-    auto place = [&](int id, int x, int y, int width, int height) {
-        RECT r{x, y, x + width, y + height};
-        MapDialogRect(w, &r);
-        SetWindowPos(GetDlgItem(w, id), nullptr, r.left, r.top, r.right - r.left, r.bottom - r.top,
-                     SWP_NOZORDER);
-    };
     int banner_height =
         (MulDiv(320 * units.right / 100, 180, 1600) * 10 + units.bottom - 1) / units.bottom;
-    place(IDC_BANNER, 0, 0, 320, banner_height);
-    place(IDC_META, 10, banner_height + 3, 300, 10);
+    place_control(w, IDC_BANNER, 0, 0, 320, banner_height);
+    place_control(w, IDC_META, 10, banner_height + 3, 300, 10);
     int y = banner_height + 18;
-    place(IDC_STARTUP, 10, y, 300, 21);
+    place_control(w, IDC_STARTUP, 10, y, 300, 21);
     y += 26;
-    place(IDC_MINIMIZE, 10, y, 300, 13);
+    place_control(w, IDC_MINIMIZE, 10, y, 300, 13);
     y += 17;
-    place(IDC_AUTOCHECK, 10, y, 170, 13);
-    place(IDC_FREQUENCY, 190, y - 3, 120, 60);
+    place_control(w, IDC_AUTOCHECK, 10, y, 170, 13);
+    place_control(w, IDC_FREQUENCY, 190, y - 3, 120, 60);
     y += 17;
-    int intro_height = measure(IDC_INTRO, 300);
-    place(IDC_INTRO, 10, y, 300, intro_height);
+    int intro_height = label_height(w, IDC_INTRO, 300);
+    place_control(w, IDC_INTRO, 10, y, 300, intro_height);
     y += intro_height + 5;
-    place(IDC_PATHLABEL, 10, y, 300, 10);
+    place_control(w, IDC_PATHLABEL, 10, y, 300, 10);
     y += 11;
     int count = static_cast<int>(SendDlgItemMessageW(w, IDC_PATHS, LB_GETCOUNT, 0, 0));
     int path_height = 9 * std::clamp(count, 1, 2) + 5;
-    place(IDC_PATHS, 10, y, 254, path_height);
-    place(IDC_SETTINGS, 266, y, 19, 19);
-    place(IDC_OPEN_ZALO, 288, y, 19, 19);
+    place_control(w, IDC_PATHS, 10, y, 254, path_height);
+    place_control(w, IDC_SETTINGS, 266, y, 19, 19);
+    place_control(w, IDC_OPEN_ZALO, 288, y, 19, 19);
     y += path_height;
     bool has_status = !text(w, IDC_STATUS).empty();
     ShowWindow(GetDlgItem(w, IDC_STATUS), has_status ? SW_SHOW : SW_HIDE);
     if (has_status) {
         y += 3;
-        int status_height = measure(IDC_STATUS, 300);
-        place(IDC_STATUS, 10, y, 300, status_height);
+        int status_height = label_height(w, IDC_STATUS, 300);
+        place_control(w, IDC_STATUS, 10, y, 300, status_height);
         y += status_height;
     }
-    fit_main_dialog(w, y + 7);
+    fit_dialog(w, 320, y + 7);
+}
+void layout_about(HWND w) {
+    int height = label_height(w, IDC_ABOUT_TEXT, 194);
+    place_control(w, IDC_ABOUT_TEXT, 36, 10, 194, height);
+    place_control(w, IDOK, 168, height + 16, 62, 14);
+    fit_dialog(w, 240, height + 40);
+}
+void layout_settings(HWND w) {
+    int label = label_height(w, IDC_PATHLABEL, 220);
+    int y = 26 + label + 3;
+    place_control(w, IDC_AUTO, 10, 10, 220, 10);
+    place_control(w, IDC_PATHLABEL, 10, 26, 220, label);
+    place_control(w, IDC_PATHS, 10, y, 220, 30);
+    y += 36;
+    place_control(w, IDC_BROWSE, 10, y, 52, 14);
+    place_control(w, IDC_REMOVE, 66, y, 52, 14);
+    y += 18;
+    place_control(w, IDOK, 120, y, 52, 14);
+    place_control(w, IDCANCEL, 178, y, 52, 14);
+    fit_dialog(w, 240, y + 22);
 }
 struct About {
     std::wstring title, body;
@@ -214,6 +240,7 @@ INT_PTR CALLBACK about_proc(HWND w, UINT message, WPARAM wp, LPARAM lp) {
         SendDlgItemMessageW(w, IDC_ABOUT_ICON, STM_SETIMAGE, IMAGE_ICON,
                             SendMessageW(GetWindow(w, GW_OWNER), WM_GETICON, ICON_BIG, 0));
         set(w, IDC_ABOUT_TEXT, value.body);
+        layout_about(w);
         return TRUE;
     }
     if (message == WM_CLOSE ||
@@ -265,6 +292,7 @@ struct Settings {
                     self->config.executables.empty() && self->config.processes.empty();
                 self->installations = self->automatic ? detect_zalo() : self->config.executables;
                 self->refresh(w);
+                layout_settings(w);
                 return TRUE;
             }
             if (message == WM_COMMAND) {
@@ -274,6 +302,7 @@ struct Settings {
                     if (self->automatic)
                         self->installations = detect_zalo();
                     self->refresh(w);
+                    layout_settings(w);
                     return TRUE;
                 case IDC_PATHS:
                     if (HIWORD(wp) == LBN_SELCHANGE)
@@ -647,6 +676,8 @@ struct Main {
                     tr(config, L"Vị trí Zalo...", L"Zalo locations...").c_str());
         AppendMenuW(tools, MF_STRING, IDM_WINDOWS_STARTUP,
                     tr(config, L"Cài đặt khởi động Windows...", L"Windows startup settings...").c_str());
+        AppendMenuW(tools, MF_STRING | (zalo_backup_size() > 0 ? 0 : MF_GRAYED), IDM_RESTORE_ZALO,
+                    tr(config, L"Khôi phục tự khởi động của Zalo", L"Restore Zalo startup").c_str());
         AppendMenuW(language, MF_STRING | (english(config) ? 0 : MF_CHECKED), IDM_VI,
                     L"Tiếng Việt");
         AppendMenuW(language, MF_STRING | (english(config) ? MF_CHECKED : 0), IDM_EN, L"English");
@@ -746,6 +777,20 @@ struct Main {
                 case IDM_WINDOWS_STARTUP:
                     open_target(w, L"ms-settings:startupapps");
                     return TRUE;
+                case IDM_RESTORE_ZALO: {
+                    require_standard_user();
+                    int restored = restore_zalo_startup();
+                    auto count = std::to_wstring(restored);
+                    auto vi = L"Đã trả lại " + count + L" mục tự khởi động cho Zalo.";
+                    auto en = L"Restored " + count + L" Zalo startup entries.";
+                    self->result =
+                        restored > 0
+                            ? tr(self->config, vi.c_str(), en.c_str())
+                            : tr(self->config, L"Zalo đã tự khởi động trở lại, không cần khôi phục.",
+                                 L"Zalo is already registered to start, nothing to restore.");
+                    self->refresh(w);
+                    return TRUE;
+                }
                 case IDC_MINIMIZE: {
                     auto updated = self->config;
                     updated.minimize_to_taskbar =

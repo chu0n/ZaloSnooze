@@ -16,7 +16,7 @@ Running Setup again updates the installed copy in place, or repairs it, and keep
 ## Use
 
 1. Open ZaloSnooze and press **Enable automatic startup**. That writes both this app's startup entry and the Windows approval record, so Task Manager and Settings > Startup apps show the same state.
-2. If Zalo already starts with Windows, the app lists those entries and asks whether to turn them off so only ZaloSnooze starts Zalo. Uninstalling puts them back.
+2. If Zalo already starts with Windows, the app lists those entries and asks whether to turn them off so only ZaloSnooze starts Zalo. The entries are kept as they were: **Tools → Restore Zalo startup** puts them back, and uninstalling does the same.
 3. Want Zalo on the taskbar instead of in the tray? Tick the box under the main button.
 4. Close the window. Nothing keeps running.
 

@@ -16,7 +16,7 @@ Chạy lại Setup sẽ cập nhật hoặc sửa bản đang cài tại chỗ v
 ## Sử dụng
 
 1. Mở ZaloSnooze và bấm **Bật tự khởi động**. Nút này ghi mục khởi động của ứng dụng và cả trạng thái cho phép trong Windows, nên Task Manager và Settings > Startup apps luôn khớp nhau.
-2. Nếu Zalo đang tự khởi động cùng Windows, ứng dụng liệt kê các mục đó và hỏi có tắt hay không để chỉ ZaloSnooze khởi động Zalo. Khi gỡ cài đặt, các mục này được bật lại.
+2. Nếu Zalo đang tự khởi động cùng Windows, ứng dụng liệt kê các mục đó và hỏi có tắt hay không để chỉ ZaloSnooze khởi động Zalo. Các mục bị tắt được giữ lại nguyên vẹn: **Công cụ → Khôi phục tự khởi động của Zalo** trả chúng về ngay, và gỡ cài đặt cũng làm việc đó.
 3. Muốn Zalo nằm trên thanh tác vụ thay vì trong khay hệ thống? Bật ô chọn ngay dưới nút chính.
 4. Đóng cửa sổ. Không có gì chạy nền.
 

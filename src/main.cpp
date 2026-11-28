@@ -33,7 +33,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         if (count == 1 || (count == 2 && std::wstring(arguments[1]) == L"--settings"))
             return show_gui(paths);
         std::wstring command = arguments[1];
-        quiet = command == L"--startup" || command == L"--uninstall-user";
+        quiet = command == L"--startup" || command == L"--uninstall-user" ||
+                command == L"--restore-zalo-startup";
         bool no_prompt = false, taskbar = false, updates = false;
         bool taskbar_given = false, updates_given = false;
         for (int index = 2; index < count; ++index) {
@@ -56,6 +57,11 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             restore_zalo_startup();
             return 0;
         }
+        if (command == L"--restore-zalo-startup") {
+            require_standard_user();
+            restore_zalo_startup();
+            return 0;
+        }
         if (command == L"--install-options") {
             if (!taskbar_given && !updates_given)
                 fail(L"No install options were given.");
@@ -74,8 +80,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             return 0;
         }
         if (count != 2)
-            fail(L"Unknown command. Use --settings, --run, --startup, --enable-startup, or "
-                 L"--uninstall-user.");
+            fail(L"Unknown command. Use --settings, --run, --startup, --enable-startup, "
+                 L"--restore-zalo-startup, or --uninstall-user.");
         config.load(paths.config);
         if (command == L"--run")
             return run_watcher(config, paths);
