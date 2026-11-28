@@ -773,12 +773,40 @@ void configure_startup(HWND owner, const Paths& paths, Config& config, bool enab
     ConfigLock settings(paths.config);
     config = Config{};
     config.load(paths.config);
+    std::vector<ZaloStartupEntry> zalo;
+    if (enabled) {
+        zalo = find_zalo_startup(config.resolved(paths));
+        if (!zalo.empty()) {
+            std::wstring prompt =
+                tr(config, L"Zalo đang tự khởi động cùng Windows qua các mục sau:\n",
+                   L"Zalo starts with Windows through these entries:\n");
+            for (const auto& entry : zalo)
+                prompt += L"\n• " + entry.name + L"\n    " + entry.command;
+            prompt += tr(
+                config,
+                L"\n\nZaloSnooze có thể tắt các mục này để chỉ nó quản lý việc tự khởi động. Bạn "
+                L"vẫn có thể bật lại trong Zalo hoặc Trình quản lý tác vụ.\n\nChọn Có để tắt các "
+                L"mục, Không để giữ nguyên, Hủy để không bật tự khởi động.",
+                L"\n\nZaloSnooze can disable them so only it manages automatic startup. You can "
+                L"re-enable them in Zalo or Task Manager.\n\nChoose Yes to disable them, No to "
+                L"keep them, Cancel to not enable automatic startup.");
+            int answer = MessageBoxW(owner, prompt.c_str(), L"ZaloSnooze",
+                                     MB_YESNOCANCEL | MB_ICONQUESTION | MB_DEFBUTTON2);
+            if (answer == IDCANCEL)
+                return;
+            if (answer != IDYES)
+                zalo.clear();
+        }
+    }
     apply_startup(paths, config, enabled);
+    if (!zalo.empty())
+        disable_zalo_startup(zalo);
     if (enabled && !owner && startup_state(paths) != StartupState::On)
         MessageBoxW(
             nullptr,
             tr(config,
-               L"Windows chưa cho phép startup. Mở Windows Settings > Apps > Startup để kiểm tra.",
+               L"Windows chưa cho phép tự khởi động. Mở Cài đặt > Ứng dụng > Khởi động để kiểm "
+               L"tra.",
                L"Windows has not enabled startup. Check Windows Settings > Apps > Startup.")
                 .c_str(),
             L"ZaloSnooze", MB_OK | MB_ICONINFORMATION);

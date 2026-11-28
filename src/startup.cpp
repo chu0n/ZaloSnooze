@@ -1,4 +1,5 @@
 #include "startup.h"
+#include <algorithm>
 #include <array>
 #include <cstring>
 
@@ -60,6 +61,15 @@ void verify_startup_owner(const Paths& paths) {
     auto current = startup_command();
     if (!current.empty() && !equal(current, quote_arg(paths.exe.wstring()) + L" --startup"))
         fail(L"Another ZaloSnooze copy owns startup. Disable it there before enabling this copy.");
+}
+
+bool zalo_entry(const Config& targets, const std::wstring& executable) {
+    if (executable.empty())
+        return false;
+    for (const auto& target : targets.executables)
+        if (same_installation(target, executable))
+            return true;
+    return targets.executables.empty() && zalo_executable(executable);
 }
 } // namespace
 
@@ -147,8 +157,7 @@ bool startup_enabled(const Paths& paths) {
     return startup_state(paths) == StartupState::On;
 }
 
-void set_startup(const Paths& paths, bool enabled) {
-    StartupLock lock;
+void set_startup(const Paths& paths, bool enabled) {    StartupLock lock;
     verify_startup_owner(paths);
     auto expected = quote_arg(paths.exe.wstring()) + L" --startup";
     HKEY key = nullptr;
@@ -168,6 +177,50 @@ void set_startup(const Paths& paths, bool enabled) {
     RegCloseKey(key);
     if (status != ERROR_SUCCESS)
         fail(error_text(L"Change startup", status));
+}
+
+std::vector<ZaloStartupEntry> find_zalo_startup(const Config& targets) {
+    std::vector<ZaloStartupEntry> entries;
+    for (REGSAM view : {KEY_WOW64_64KEY, KEY_WOW64_32KEY}) {
+        HKEY key = nullptr;
+        if (RegOpenKeyExW(HKEY_CURRENT_USER, run_key, 0, KEY_READ | view, &key) != ERROR_SUCCESS)
+            continue;
+        for (DWORD index = 0;; ++index) {
+            wchar_t name[1024];
+            BYTE data[32768];
+            DWORD name_size = 1024, size = sizeof(data), type = 0;
+            auto status = RegEnumValueW(key, index, name, &name_size, nullptr, &type, data, &size);
+            if (status == ERROR_NO_MORE_ITEMS)
+                break;
+            if (status != ERROR_SUCCESS || (type != REG_SZ && type != REG_EXPAND_SZ) || size < 2)
+                continue;
+            std::wstring command(reinterpret_cast<wchar_t*>(data), size / sizeof(wchar_t));
+            if (auto zero = command.find(L'\0'); zero != std::wstring::npos)
+                command.resize(zero);
+            if (equal(name, L"ZaloSnooze") || !zalo_entry(targets, extract_exe(command)))
+                continue;
+            bool known = std::any_of(entries.begin(), entries.end(), [&](const auto& entry) {
+                return equal(entry.name, name) && equal(entry.command, command);
+            });
+            if (!known)
+                entries.push_back({name, command, view});
+        }
+        RegCloseKey(key);
+    }
+    return entries;
+}
+
+void disable_zalo_startup(const std::vector<ZaloStartupEntry>& entries) {
+    for (const auto& entry : entries) {
+        HKEY key = nullptr;
+        if (RegOpenKeyExW(HKEY_CURRENT_USER, run_key, 0, KEY_SET_VALUE | entry.view, &key) !=
+            ERROR_SUCCESS)
+            fail(error_text(L"Open Zalo startup entry"));
+        auto status = RegDeleteValueW(key, entry.name.c_str());
+        RegCloseKey(key);
+        if (status != ERROR_SUCCESS && status != ERROR_FILE_NOT_FOUND)
+            fail(error_text(L"Disable Zalo startup", status));
+    }
 }
 
 void apply_startup(const Paths& paths, Config& config, bool enabled) {

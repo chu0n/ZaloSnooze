@@ -4,9 +4,10 @@
 
 using namespace snooze;
 
-static int failures = 0;
+static int failures = 0, checks = 0;
 
 static void check(bool ok, const char* name) {
+    ++checks;
     if (!ok) {
         ++failures;
         std::printf("FAIL %s\n", name);
@@ -22,6 +23,14 @@ static fs::path temporary_root() {
 }
 
 int wmain() {
+    struct Com {
+        Com() {
+            CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+        }
+        ~Com() {
+            CoUninitialize();
+        }
+    } com;
     try {
         auto root = temporary_root();
 
@@ -98,7 +107,17 @@ int wmain() {
         existing.observe(false, 1200);
         check(existing.stable, "already hidden window settles");
 
-        std::printf(failures ? "FAILED: %d check(s)\n" : "PASS: %d checks\n", failures);
+        Config targets;
+        targets.executables = standard_zalo_paths();
+        for (const auto& entry : find_zalo_startup(targets))
+            check(zalo_executable(extract_exe(entry.command)),
+                  "detected startup entry points at Zalo.exe");
+        check(internet_state() != InternetState::Unknown, "Windows Internet state is readable");
+
+        if (failures)
+            std::printf("FAILED: %d of %d checks\n", failures, checks);
+        else
+            std::printf("PASS: %d checks\n", checks);
         fs::remove_all(root);
         return failures ? 1 : 0;
     } catch (const std::exception& error) {

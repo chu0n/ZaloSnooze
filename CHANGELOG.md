@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Sign-in startup waits for the first Internet connection again before starting Zalo, so Zalo cannot appear later on its own when the network returns.
+- Startup again lists Zalo's own `Run` entries and offers to disable them, matched against your configured or detected Zalo paths. Run values only, no backup engine.
 - Startup handling is now just this app's own entry plus its Windows approval record. Zalo's own startup entries are no longer discovered, changed, or restored.
 - Removed the Experimental dialog, opacity suppression, the offline wait at sign-in, and the Restore action. Settings keys stay readable in `ZaloSnooze.ini`.
 - Smaller test suite, a single build workflow job, and generated release notes.

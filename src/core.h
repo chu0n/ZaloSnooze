@@ -35,6 +35,8 @@ std::wstring join_list(const std::vector<std::wstring>& values);
 bool same_installation(const fs::path& configured, const fs::path& running);
 std::wstring extract_exe(const std::wstring& command);
 std::wstring process_path(DWORD pid);
+enum class InternetState { Offline, Online, Unknown };
+InternetState internet_state();
 std::vector<std::wstring> detect_zalo();
 std::vector<std::wstring> standard_zalo_paths();
 bool zalo_executable(const std::wstring& path);

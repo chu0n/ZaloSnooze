@@ -8,7 +8,11 @@ ZaloSnooze portable
 
 The startup button writes this app's own Run entry and its Windows approval
 record, so Task Manager and Settings > Startup apps show the same state.
-Zalo's own startup entries are never changed.
+If Zalo already starts with Windows, the button lists those entries and asks
+whether to disable them so only this app starts Zalo. Nothing is restored
+later; re-enable them in Zalo or Task Manager if you change your mind.
+If Windows has no Internet access at sign-in, the helper waits for the first
+connection before starting Zalo, so Zalo cannot appear later on its own.
 If Windows has blocked startup, the status line says so; Tools > Windows startup
 settings opens the approval list. Disabling startup removes this app's entry.
 Startup setup must run without administrator rights.

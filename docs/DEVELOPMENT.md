@@ -49,7 +49,7 @@ GitHub Actions builds, tests, packages, and publishes the release with generated
 
 - `src/core.*` reads and writes settings, resolves Zalo paths, and tracks window state.
 - `src/watcher.cpp` observes matching processes and windows once, then hides Zalo or minimizes it to the taskbar.
-- `src/startup.*` owns the `Run` value and its Windows approval record for this copy only.
+- `src/startup.*` owns the `Run` value and its Windows approval record for this copy only. It also finds Zalo's own `Run` entries (press the button to be offered disabling them) and waits for the first Internet connection before a sign-in launch.
 - `src/gui.cpp` is the native settings window, menus, and About box.
 - Settings live beside the executable, or in Local AppData when an `installed.ini` marker is present.
 

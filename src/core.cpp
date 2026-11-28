@@ -1,6 +1,7 @@
 #include "core.h"
 #include <shlobj.h>
 #include <shellapi.h>
+#include <netlistmgr.h>
 #include <algorithm>
 #include <map>
 #include <cwctype>
@@ -249,6 +250,20 @@ std::wstring process_path(DWORD pid) {
         return {};
     path.resize(size);
     return path;
+}
+InternetState internet_state() {
+    INetworkListManager* manager = nullptr;
+    if (FAILED(CoCreateInstance(CLSID_NetworkListManager, nullptr, CLSCTX_ALL,
+                                IID_INetworkListManager, reinterpret_cast<void**>(&manager))))
+        return InternetState::Unknown;
+    NLM_CONNECTIVITY connectivity = NLM_CONNECTIVITY_DISCONNECTED;
+    auto result = manager->GetConnectivity(&connectivity);
+    manager->Release();
+    if (FAILED(result))
+        return InternetState::Unknown;
+    return connectivity & (NLM_CONNECTIVITY_IPV4_INTERNET | NLM_CONNECTIVITY_IPV6_INTERNET)
+               ? InternetState::Online
+               : InternetState::Offline;
 }
 static void add_installation(std::vector<std::wstring>& paths, const std::wstring& candidate) {
     if (std::none_of(paths.begin(), paths.end(),

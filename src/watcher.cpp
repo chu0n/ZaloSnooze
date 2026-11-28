@@ -344,8 +344,28 @@ int run_watcher(const Config& config, const Paths& paths, bool automatic_startup
         fail(L"Zalo was not found. Open Settings and choose Zalo.exe.");
     Watcher watcher(std::move(resolved));
     if (automatic_startup) {
-        if (!startup_enabled(paths))
+        bool waited = false;
+        auto state = InternetState::Unknown;
+        while (startup_enabled(paths)) {
+            state = internet_state();
+            if (state != InternetState::Offline)
+                break;
+            if (!waited) {
+                watcher.log(L"Automatic startup is waiting for Windows to report Internet access.");
+                waited = true;
+            }
+            Sleep(1000);
+        }
+        if (!startup_enabled(paths)) {
+            watcher.log(
+                L"Automatic startup cancelled before launch: registration or approval changed.");
             return 0;
+        }
+        if (state == InternetState::Unknown)
+            watcher.log(
+                L"Windows Internet state is unavailable; using bounded window observation.");
+        else if (waited)
+            watcher.log(L"Internet access is available; starting bounded window observation.");
         Config current;
         current.load(paths.config);
         watcher.config = current.resolved(paths);
