@@ -1,37 +1,40 @@
 ZaloSnooze portable
 
-1. Extract the whole ZaloSnooze folder to a writable location.
-2. Run ZaloSnooze.exe. No installation or extra runtime is needed.
-3. Select "Enable automatic startup" once, then close the window.
-   At future Windows sign-ins the helper starts Zalo in the tray, or minimizes
-   it to the taskbar when the checkbox below the main button is enabled, and exits.
+1. Unzip the whole ZaloSnooze folder somewhere writable.
+2. Run ZaloSnooze.exe. Nothing to install, no runtime.
+3. Press "Enable automatic startup" once, then close the window.
 
-The startup button writes this app's own Run entry and its Windows approval
-record, so Task Manager and Settings > Startup apps show the same state.
-If Zalo already starts with Windows, the button lists those entries and asks
-whether to disable them so only this app starts Zalo. Nothing is restored
-later; re-enable them in Zalo or Task Manager if you change your mind.
-If Windows has no Internet access at sign-in, the helper waits for the first
-connection before starting Zalo, so Zalo cannot appear later on its own.
-If Windows has blocked startup, the status line says so; Tools > Windows startup
-settings opens the approval list. Disabling startup removes this app's entry.
-Startup setup must run without administrator rights.
+From then on, Windows starts ZaloSnooze at sign-in. It starts Zalo in the tray,
+or minimizes it to the taskbar if you ticked the box under the main button, then
+exits.
 
-ZaloSnooze.ini is included and stays beside the executable. Keep the whole
-folder when moving the application and re-register startup afterwards.
-Machine-specific startup state lives in Windows, not on your USB drive.
+The button writes this app's own startup entry and the Windows approval record,
+so Task Manager and Settings > Startup apps show the same state. If Zalo already
+starts with Windows, you are asked whether to turn its entries off so only this
+app starts Zalo; uninstalling puts them back. If Windows has no Internet
+connection at sign-in, the app waits for the first one and starts Zalo then, so
+Zalo cannot appear on its own later.
 
-Full Zalo paths appear on the main window, with gear and folder icons to manage
-or open locations. Automatic detection, custom paths, and multiple installations
-are supported. Logging is off by default; setting LogFile in ZaloSnooze.ini
-writes a log beside the configuration.
+If Windows blocked startup, the status line says so and Tools > Windows startup
+settings opens the approval list. Startup setup must run without administrator
+rights.
 
-This is a one-shot helper, not a service or a privacy tool. A brief window flash
-is still possible. ARM64 operation uses Windows x86 emulation and needs testing.
-After the helper exits, later reconnects or laptop resumes are not watched.
+ZaloSnooze.ini sits beside the executable. Keep the folder together when you move
+it, and enable startup again afterwards: the registration belongs to one account
+on one PC.
 
-Help > Check for updates opens the configured official release page. This build
-may have no project URL configured. No background updater is installed.
+The window lists every Zalo copy it found; the gear manages locations, the folder
+icon opens the selected one. Automatic detection, custom paths, and several
+installations are supported. Logging is off by default; set LogFile in
+ZaloSnooze.ini to turn it on.
 
-Tieng Viet: Giai nen ca thu muc, chay ZaloSnooze.exe. Cau hinh ZaloSnooze.ini
-nam canh EXE. Chon ngon ngu Tieng Viet trong menu Language / Ngon ngu.
+Updates: the app asks GitHub for the newest release at most once a day and offers
+it when there is one, checking the SHA-256 published with the release before it
+runs the installer. Help > Check for updates does the same on demand.
+
+This is a one-shot helper, not a service and not a privacy tool. A brief window
+flash is still possible, ARM64 leans on Windows x86 emulation, and nothing watches
+reconnects or wake-ups after the helper exits.
+
+Tieng Viet: giai nen ca thu muc roi chay ZaloSnooze.exe. Cau hinh nam canh EXE.
+Chon ngon ngu Tieng Viet trong menu Ngon ngu.

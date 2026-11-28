@@ -11,11 +11,11 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(ZALOSNOOZE_PROJECT_URL "" CACHE STRING "Official HTTPS GitHub repository URL")
 configure_file(src/version.h.in generated/version.h @ONLY)
-add_library(snooze_core STATIC src/core.cpp src/watcher.cpp src/startup.cpp)
+add_library(snooze_core STATIC src/core.cpp src/watcher.cpp src/startup.cpp src/update.cpp)
 target_include_directories(snooze_core PUBLIC src "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_compile_definitions(snooze_core PUBLIC UNICODE _UNICODE WINVER=0x0A00 _WIN32_WINNT=0x0A00 NOMINMAX)
 target_compile_options(snooze_core PUBLIC -Wall -Wextra -Wpedantic -finput-charset=UTF-8 -fexec-charset=UTF-8)
-target_link_libraries(snooze_core PUBLIC user32 shell32 ole32 oleaut32 uuid advapi32 taskschd comctl32 comdlg32 gdi32)
+target_link_libraries(snooze_core PUBLIC user32 shell32 ole32 oleaut32 uuid advapi32 comctl32 comdlg32 gdi32 winhttp bcrypt)
 add_executable(ZaloSnooze WIN32 src/main.cpp src/gui.cpp resources/app.rc)
 set_property(SOURCE resources/app.rc APPEND PROPERTY OBJECT_DEPENDS
   "${CMAKE_CURRENT_SOURCE_DIR}/resources/resource.h"

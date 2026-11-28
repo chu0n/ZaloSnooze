@@ -43,7 +43,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"; Flags: unchecked
-Name: "startup"; Description: "Start Zalo in the tray when I sign in"; GroupDescription: "Current user only:"; Flags: unchecked
+Name: "startup"; Description: "Start ZaloSnooze when I sign in"; GroupDescription: "Current user only:"; Flags: unchecked
 
 [Files]
 Source: "{#Root}\.dev\build\ZaloSnooze.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -66,7 +66,7 @@ function InitializeUninstall(): Boolean;
 begin
   Result := True;
   if IsAdminInstallMode then
-    MsgBox('Before an all-user uninstall, each user must open ZaloSnooze without administrator rights and disable startup. AppData settings are kept.', mbInformation, MB_OK);
+    MsgBox('Before an all-user uninstall, each user must open ZaloSnooze without administrator rights and disable startup, so the Zalo entries it changed are put back. Settings in AppData are kept.', mbInformation, MB_OK);
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
@@ -76,8 +76,8 @@ begin
   if (CurUninstallStep = usUninstall) and not IsAdminInstallMode then
   begin
     if not Exec(ExpandConstant('{app}\ZaloSnooze.exe'), '--uninstall-user', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode) then
-      MsgBox('Could not run startup cleanup. Settings remain in AppData.', mbError, MB_OK)
+      MsgBox('Startup cleanup could not run. Settings remain in AppData and Zalo startup is unchanged.', mbError, MB_OK)
     else if ResultCode <> 0 then
-      MsgBox('Some startup entries could not be removed. Settings remain in AppData. Reinstall to retry.', mbError, MB_OK);
+      MsgBox('Startup cleanup did not finish. Run ZaloSnooze again to retry; settings remain in AppData.', mbError, MB_OK);
   end;
 end;

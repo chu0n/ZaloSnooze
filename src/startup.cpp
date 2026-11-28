@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <sstream>
 
 namespace snooze {
 namespace {
@@ -9,6 +10,9 @@ constexpr auto run_key = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 constexpr auto approval_key =
     L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\";
 
+// Windows keeps a second, undocumented switch per startup entry in StartupApproved. A binary value
+// whose first DWORD is 2 means allowed, 3 (or 7) means blocked; Task Manager and Settings > Startup
+// apps show exactly this.
 StartupState approval(const wchar_t* bucket) {
     auto path = std::wstring(approval_key) + bucket;
     HKEY key = nullptr;
@@ -63,6 +67,8 @@ void verify_startup_owner(const Paths& paths) {
         fail(L"Another ZaloSnooze copy owns startup. Disable it there before enabling this copy.");
 }
 
+// True when the entry belongs to the Zalo builds this copy manages: either one of the resolved
+// targets, or any Zalo.exe when no target is known yet.
 bool zalo_entry(const Config& targets, const std::wstring& executable) {
     if (executable.empty())
         return false;
@@ -70,6 +76,41 @@ bool zalo_entry(const Config& targets, const std::wstring& executable) {
         if (same_installation(target, executable))
             return true;
     return targets.executables.empty() && zalo_executable(executable);
+}
+
+// Zalo's Run values removed by this app, kept so uninstall can put them back.
+fs::path zalo_backup_path() {
+    return local_data() / L"zalo-startup-backup.ini";
+}
+
+std::wstring hex(const std::vector<BYTE>& data) {
+    const wchar_t* digits = L"0123456789abcdef";
+    std::wstring text;
+    for (BYTE byte : data) {
+        text += digits[byte >> 4];
+        text += digits[byte & 15];
+    }
+    return text;
+}
+
+std::vector<BYTE> unhex(const std::wstring& text) {
+    std::vector<BYTE> data;
+    if (text.size() % 2)
+        return data;
+    auto digit = [](wchar_t c) -> int {
+        if (c >= L'0' && c <= L'9')
+            return c - L'0';
+        if (c >= L'a' && c <= L'f')
+            return c - L'a' + 10;
+        return -1;
+    };
+    for (size_t i = 0; i < text.size(); i += 2) {
+        int high = digit(text[i]), low = digit(text[i + 1]);
+        if (high < 0 || low < 0)
+            return {};
+        data.push_back(static_cast<BYTE>((high << 4) | low));
+    }
+    return data;
 }
 } // namespace
 
@@ -157,7 +198,8 @@ bool startup_enabled(const Paths& paths) {
     return startup_state(paths) == StartupState::On;
 }
 
-void set_startup(const Paths& paths, bool enabled) {    StartupLock lock;
+void set_startup(const Paths& paths, bool enabled) {
+    StartupLock lock;
     verify_startup_owner(paths);
     auto expected = quote_arg(paths.exe.wstring()) + L" --startup";
     HKEY key = nullptr;
@@ -203,7 +245,8 @@ std::vector<ZaloStartupEntry> find_zalo_startup(const Config& targets) {
                 return equal(entry.name, name) && equal(entry.command, command);
             });
             if (!known)
-                entries.push_back({name, command, view});
+                entries.push_back(
+                    {name, command, view, type, std::vector<BYTE>(data, data + size)});
         }
         RegCloseKey(key);
     }
@@ -211,16 +254,68 @@ std::vector<ZaloStartupEntry> find_zalo_startup(const Config& targets) {
 }
 
 void disable_zalo_startup(const std::vector<ZaloStartupEntry>& entries) {
+    std::wstring records;
     for (const auto& entry : entries) {
         HKEY key = nullptr;
-        if (RegOpenKeyExW(HKEY_CURRENT_USER, run_key, 0, KEY_SET_VALUE | entry.view, &key) !=
-            ERROR_SUCCESS)
+        if (RegOpenKeyExW(HKEY_CURRENT_USER, run_key, 0,
+                          KEY_QUERY_VALUE | KEY_SET_VALUE | entry.view, &key) != ERROR_SUCCESS)
             fail(error_text(L"Open Zalo startup entry"));
-        auto status = RegDeleteValueW(key, entry.name.c_str());
+        DWORD type = 0, size = 0;
+        auto status = RegQueryValueExW(key, entry.name.c_str(), nullptr, &type, nullptr, &size);
+        std::vector<BYTE> data(size);
+        if (status == ERROR_SUCCESS && size)
+            status =
+                RegQueryValueExW(key, entry.name.c_str(), nullptr, &type, data.data(), &size);
+        if (status == ERROR_SUCCESS) {
+            data.resize(size);
+            records += entry.name + L"|" + std::to_wstring(type) + L"|" + hex(data) + L"\r\n";
+        }
+        status = RegDeleteValueW(key, entry.name.c_str());
         RegCloseKey(key);
         if (status != ERROR_SUCCESS && status != ERROR_FILE_NOT_FOUND)
             fail(error_text(L"Disable Zalo startup", status));
     }
+    if (!records.empty())
+        write_atomic(zalo_backup_path(), read_text(zalo_backup_path()) + records);
+}
+
+void restore_zalo_startup() {
+    auto path = zalo_backup_path();
+    auto text = read_text(path);
+    if (text.empty())
+        return;
+    std::wistringstream input(text);
+    std::wstring line;
+    while (std::getline(input, line)) {
+        auto clean = trim(line);
+        auto first = clean.find(L'|');
+        auto second = first == std::wstring::npos ? first : clean.find(L'|', first + 1);
+        if (first == std::wstring::npos || second == std::wstring::npos)
+            continue;
+        auto name = clean.substr(0, first);
+        auto data = unhex(clean.substr(second + 1));
+        DWORD type = 0;
+        try {
+            type = static_cast<DWORD>(std::stoul(clean.substr(first + 1, second - first - 1)));
+        } catch (const std::exception&) {
+            continue;
+        }
+        if (name.empty() || data.empty())
+            continue;
+        HKEY key = nullptr;
+        if (RegCreateKeyExW(HKEY_CURRENT_USER, run_key, 0, nullptr, 0,
+                            KEY_QUERY_VALUE | KEY_SET_VALUE, nullptr, &key, nullptr) !=
+            ERROR_SUCCESS)
+            fail(error_text(L"Open startup settings"));
+        DWORD present = 0, size = 0;
+        auto status = RegQueryValueExW(key, name.c_str(), nullptr, &present, nullptr, &size);
+        // Only fill in missing values; anything newer stays as the user left it.
+        if (status == ERROR_FILE_NOT_FOUND)
+            RegSetValueExW(key, name.c_str(), 0, type, data.data(),
+                           static_cast<DWORD>(data.size()));
+        RegCloseKey(key);
+    }
+    DeleteFileW(path.c_str());
 }
 
 void apply_startup(const Paths& paths, Config& config, bool enabled) {

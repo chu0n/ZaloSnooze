@@ -1,16 +1,15 @@
 # Repository rules
 
-## Version and release policy
+## Releases
 
-- Version 1.0.0 is published; the initial-upload freeze is over.
-- Use Semantic Versioning: patch for compatible fixes, minor for compatible features, major for breaking changes.
-- Update `CHANGELOG.md` and run the tests before a release. Tags must match the version in `CMakeLists.txt`.
+- Semantic Versioning: patch for fixes, minor for features, major for breaking changes.
+- The version lives in `CMakeLists.txt`. A tag must match it, and `CHANGELOG.md` must have a `## <version>` section — that section becomes the release notes.
 - Never push, tag, or publish without the maintainer's request.
 
-## Development
+## Code
 
 - Read `docs/DEVELOPMENT.md` first.
-- Keep the native x86 build, the installed/portable storage marker, and startup ownership intact.
-- Prefer deleting code over adding options. Keep the app a one-shot helper.
+- Keep it small. Prefer deleting code over adding an option, and keep the app a one-shot helper.
+- Keep the x86 build, the installed/portable marker, and startup ownership intact.
 - Run `.dev/build.ps1` and `.dev/test.ps1` before committing.
-- Do not commit build output, release binaries, personal configuration, logs, or temporary files.
+- No build output, release binaries, personal settings, logs, or scratch files in Git.

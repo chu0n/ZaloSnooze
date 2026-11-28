@@ -1,25 +1,25 @@
-# Build and package ZaloSnooze
+# Build and release ZaloSnooze
 
 [English README](../README.en.md) · [Tiếng Việt](../README.md)
 
-## Tools
+## What you need
 
-Use Windows with an interactive desktop. Install [MSYS2](https://www.msys2.org/) and add the **MINGW32** packages:
+Windows with an interactive desktop, [MSYS2](https://www.msys2.org/) with the **MINGW32** toolchain, and [Inno Setup 6](https://jrsoftware.org/isinfo.php) for the installer:
 
 ```bash
 pacman -S --needed mingw-w64-i686-gcc mingw-w64-i686-cmake mingw-w64-i686-ninja
 ```
 
-UCRT64 builds x64 and cannot produce this project's x86 executable. Install [Inno Setup 6](https://jrsoftware.org/isinfo.php) for the installer. None of these tools ship with the app.
+UCRT64 builds x64 and cannot produce this x86 executable. None of these tools ship with the app.
 
 ## Build and test
 
 ```powershell
 .\.dev\build.ps1 -Msys2Root 'C:\msys64'
-.\.dev\test.ps1 -Msys2Root 'C:\msys64'
+.\.dev\test.ps1  -Msys2Root 'C:\msys64'
 ```
 
-The test run is the native state suite plus one GUI smoke check. Build output stays in `.dev/build/` and is ignored by Git.
+The tests are the native state suite plus one GUI smoke check, about two seconds together. Output stays in `.dev/build/`, which Git ignores.
 
 ## Package
 
@@ -29,32 +29,41 @@ The test run is the native state suite plus one GUI smoke check. Build output st
 
 | File | Contents |
 | --- | --- |
-| `ZaloSnooze-<version>-Setup.exe` | Installer with the x86 app and its MIT license |
-| `ZaloSnooze-<version>-Portable-x86.zip` | x86 app, default INI, portable guide, and MIT license |
+| `ZaloSnooze-<version>-Setup.exe` | Installer with the x86 app and the MIT license |
+| `ZaloSnooze-<version>-Portable-x86.zip` | App, default INI, portable guide, MIT license |
 
-Both land in `.dev/release/`. Pass `-InnoCompiler` if `ISCC.exe` is not found.
+Both go to `.dev/release/`. Pass `-InnoCompiler` if `ISCC.exe` is not on the PATH.
 
-## Publish
+## Release
 
-Push a tag that matches `CMakeLists.txt`:
+1. Bump the version in `CMakeLists.txt` and give it a `## <version>` section in `CHANGELOG.md`. That section becomes the release notes.
+2. Run the build and the tests.
+3. Tag and push. The workflow builds, tests, packages, and publishes:
 
 ```powershell
-git tag -a v1.0.1 -m "ZaloSnooze 1.0.1"
-git push origin v1.0.1
+git tag -a v1.1.0 -m "ZaloSnooze 1.1.0"
+git push origin v1.1.0
 ```
 
-GitHub Actions builds, tests, packages, and publishes the release with generated notes. Pushes to `main` and pull requests only build and test. `CMakeLists.txt` is the single source of truth for the version; see [repository rules](../AGENTS.md).
+Pushes to `main` and pull requests only build and test. The tag workflow refuses to run when `CHANGELOG.md` has no section for the tag, and it never replaces an existing release.
 
-## How the app is put together
+`CMakeLists.txt` is the only place the version lives: the executable, the installer, and the packages read it from there. See [repository rules](../AGENTS.md).
 
-- `src/core.*` reads and writes settings, resolves Zalo paths, and tracks window state.
-- `src/watcher.cpp` observes matching processes and windows once, then hides Zalo or minimizes it to the taskbar.
-- `src/startup.*` owns the `Run` value and its Windows approval record for this copy only. It also finds Zalo's own `Run` entries (press the button to be offered disabling them) and waits for the first Internet connection before a sign-in launch.
-- `src/gui.cpp` is the native settings window, menus, and About box.
-- Settings live beside the executable, or in Local AppData when an `installed.ini` marker is present.
+## How the pieces fit
 
-Commands: `--settings` opens the window, `--run` watches once, `--startup` is the sign-in entry, `--enable-startup` runs setup, `--uninstall-user` removes this copy's startup registration.
+| File | Job |
+| --- | --- |
+| `src/core.*` | Settings, Zalo discovery, storage identity, window state |
+| `src/watcher.cpp` | One observation of Zalo: hide to tray or minimize to taskbar |
+| `src/startup.*` | `Run` value, Windows approval record, Zalo's own startup entries |
+| `src/update.*` | GitHub release check, download, SHA-256 check, installer launch |
+| `src/gui.cpp` | Settings window, menus, About, prompts |
+| `src/main.cpp` | Command routing and the top-level error box |
+
+Settings live beside the executable, or in Local AppData when the `installed.ini` marker is present. Keys: `ZaloExe`, `ProcessName`, `Language`, `WindowClass`, `LogFile`, `GraceSeconds`, `MaxSeconds`, `MinWidth`, `MinHeight`, `LaunchAtStartup`, `MinimizeToTaskbar`, `LastUpdateCheck`.
+
+Commands: `--settings` opens the window, `--run` watches once, `--startup` is the sign-in entry, `--enable-startup` runs setup, `--uninstall-user` removes startup and puts Zalo's entries back.
 
 ## Artwork
 
-See [assets](assets/README.md) for the sources and the two render scripts.
+[assets](assets/README.md) lists the sources and the two render scripts.

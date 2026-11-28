@@ -17,10 +17,12 @@ void set_startup(const Paths& paths, bool enabled);
 struct ZaloStartupEntry {
     std::wstring name;
     std::wstring command;
-    DWORD view = 0;
+    DWORD view = 0, type = 0;
+    std::vector<BYTE> data;
 };
 std::vector<ZaloStartupEntry> find_zalo_startup(const Config& targets);
 void disable_zalo_startup(const std::vector<ZaloStartupEntry>& entries);
+void restore_zalo_startup();
 void configure_startup(HWND owner, const Paths& paths, Config& config, bool enabled);
 void apply_startup(const Paths& paths, Config& config, bool enabled);
 } // namespace snooze

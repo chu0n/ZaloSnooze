@@ -4,30 +4,30 @@
 
 [English](README.en.md) · [Bản tải xuống](https://github.com/chu0n/ZaloSnooze/releases) · [Báo lỗi](https://github.com/chu0n/ZaloSnooze/issues)
 
-ZaloSnooze mở Zalo khi bạn đăng nhập Windows, đưa cửa sổ vào khay hệ thống hoặc thu nhỏ xuống thanh tác vụ, rồi tự thoát. Ứng dụng hỗ trợ Windows 10 và 11, không cần cài thêm runtime.
+ZaloSnooze mở Zalo khi bạn đăng nhập Windows, đưa cửa sổ vào khay hệ thống (hoặc giữ thu nhỏ trên thanh tác vụ), rồi tự thoát. Chạy trên Windows 10 và 11, không cần cài thêm runtime.
 
 ## Cài đặt
 
-- **Setup:** Chạy tệp `Setup.exe` có tên ZaloSnooze trong trang tải xuống. Mặc định Setup chỉ cài cho tài khoản hiện tại.
-- **Portable:** Giải nén toàn bộ gói `Portable-x86.zip` vào thư mục có quyền ghi, rồi mở `ZaloSnooze.exe`. Không chạy trực tiếp trong tệp ZIP.
+- **Bản Setup:** chạy `ZaloSnooze-<version>-Setup.exe` trong trang tải xuống. Setup chỉ cài cho tài khoản hiện tại và không cần quyền quản trị.
+- **Bản portable:** giải nén cả thư mục `Portable-x86.zip` vào nơi có quyền ghi rồi mở `ZaloSnooze.exe`. Đừng chạy trực tiếp trong tệp ZIP.
 
-Nếu chưa có tệp tải xuống, hãy xem [hướng dẫn tự build](docs/DEVELOPMENT.md). Các gói hiện chưa có chữ ký số.
+Nếu bạn di chuyển bản portable, hãy giữ nguyên cả thư mục và bật lại tự khởi động sau đó. Các gói chưa được ký số nên SmartScreen có thể hỏi một lần.
 
 ## Sử dụng
 
-1. Mở ZaloSnooze và chọn **Bật tự khởi động**. Nút này ghi cả mục khởi động của ứng dụng và trạng thái cho phép trong Windows, nên Task Manager và Settings > Startup apps hiển thị cùng một trạng thái.
-2. Nếu Zalo đã tự khởi động cùng Windows, ZaloSnooze liệt kê các mục đó và hỏi có tắt hay không, để chỉ ứng dụng này khởi động Zalo. Các mục này không được khôi phục lại sau đó; bạn có thể bật lại trong Zalo hoặc Trình quản lý tác vụ.
-3. Nếu muốn giữ nút Zalo trên thanh tác vụ, bật tùy chọn thu nhỏ bên dưới nút chính. Nếu không, ZaloSnooze sẽ đưa Zalo vào khay hệ thống.
-4. Đóng cửa sổ cài đặt.
+1. Mở ZaloSnooze và bấm **Bật tự khởi động**. Nút này ghi mục khởi động của ứng dụng và cả trạng thái cho phép trong Windows, nên Task Manager và Settings > Startup apps luôn khớp nhau.
+2. Nếu Zalo đang tự khởi động cùng Windows, ứng dụng liệt kê các mục đó và hỏi có tắt hay không để chỉ ZaloSnooze khởi động Zalo. Khi gỡ cài đặt, các mục này được bật lại.
+3. Muốn Zalo nằm trên thanh tác vụ thay vì trong khay hệ thống? Bật ô chọn ngay dưới nút chính.
+4. Đóng cửa sổ. Không có gì chạy nền.
 
-Nếu Windows chưa có Internet khi đăng nhập, ZaloSnooze đợi kết nối đầu tiên rồi mới mở Zalo, nên Zalo không tự hiện ra sau đó. Tắt tự khởi động sẽ hủy việc chờ này.
+Khi đăng nhập mà Windows chưa có Internet, ZaloSnooze đợi có kết nối rồi mới mở Zalo, nên Zalo không tự hiện ra sau đó vài tiếng.
 
-Nếu Windows đã chặn khởi động, dòng trạng thái sẽ báo và **Công cụ → Startup Windows** mở danh sách cho phép.
+## Cập nhật
 
-**Trợ giúp → Kiểm tra cập nhật** mở trang phát hành trên GitHub. ZaloSnooze không tự kiểm tra, tải xuống hoặc cài đặt bản cập nhật trong nền.
+ZaloSnooze hỏi GitHub về bản phát hành mới nhất, tối đa một lần mỗi ngày. Khi có bản mới, ứng dụng tải Setup qua HTTPS, đối chiếu với mã SHA-256 mà GitHub công bố cho tệp đó, rồi mới chạy. **Trợ giúp → Kiểm tra cập nhật** làm việc này ngay khi bạn muốn. Không có tải ngầm.
 
 ## Giới hạn
 
-Cửa sổ Zalo vẫn có thể lóe lên trước khi ZaloSnooze kịp xử lý. Ứng dụng không sửa tệp Zalo, không chèn mã và không chạy thường trực sau lần khởi động đầu tiên.
+Cửa sổ Zalo vẫn có thể lóe lên trước khi ứng dụng kịp xử lý. ZaloSnooze không sửa tệp của Zalo, không chèn mã và không chạy thường trực sau lần đăng nhập đầu tiên, nên các lần kết nối lại hay mở máy sau đó không được theo dõi.
 
 [Hướng dẫn tự build](docs/DEVELOPMENT.md) · [Giấy phép MIT](LICENSE)

@@ -1,5 +1,6 @@
 #include "core.h"
 #include "startup.h"
+#include "update.h"
 #include <cstdio>
 
 using namespace snooze;
@@ -113,6 +114,13 @@ int wmain() {
             check(zalo_executable(extract_exe(entry.command)),
                   "detected startup entry points at Zalo.exe");
         check(internet_state() != InternetState::Unknown, "Windows Internet state is readable");
+        check(sha256_hex("abc") ==
+                  "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+              "sha256 digest");
+        check(newer_version(L"1.10.0", L"1.9.9") && newer_version(L"2.0.0", L"1.99.99"),
+              "version comparison");
+        check(!newer_version(L"1.0.1", L"1.0.1") && !newer_version(L"1.0.0", L"1.0.1"),
+              "same and older versions");
 
         if (failures)
             std::printf("FAILED: %d of %d checks\n", failures, checks);

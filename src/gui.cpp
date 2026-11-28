@@ -1,11 +1,13 @@
 #include "core.h"
 #include "startup.h"
+#include "update.h"
 #include "version.h"
 #include "../resources/resource.h"
 #include <commdlg.h>
 #include <shellapi.h>
 #include <commctrl.h>
 #include <algorithm>
+#include <ctime>
 #include <sstream>
 
 namespace snooze {
@@ -479,37 +481,84 @@ struct Main {
             state == StartupState::On
                 ? tr(config, L"Tắt tự khởi động", L"Disable automatic startup")
             : state == StartupState::DisabledByWindows
-                ? tr(config, L"Xóa đăng ký tự khởi động", L"Remove startup registration")
+                ? tr(config, L"Gỡ đăng ký tự khởi động", L"Remove startup registration")
             : state == StartupState::Unknown
-                ? tr(config, L"Mở cài đặt startup Windows", L"Open Windows startup settings")
+                ? tr(config, L"Mở cài đặt khởi động Windows", L"Open Windows startup settings")
                 : tr(config, L"Bật tự khởi động", L"Enable automatic startup"));
         set(w, IDC_META,
             (paths.installed ? tr(config, L"Đã cài đặt", L"Installed") : L"Portable") +
                 tr(config, L" · Tự khởi động: ", L" · Automatic startup: ") +
                 (state == StartupState::On ? tr(config, L"Bật", L"On")
                  : state == StartupState::DisabledByWindows
-                     ? tr(config, L"Windows đã tắt", L"Disabled by Windows")
+                     ? tr(config, L"Windows đã chặn", L"Blocked by Windows")
                  : state == StartupState::Unknown ? tr(config, L"Chưa xác định", L"Unknown")
                                                   : tr(config, L"Tắt", L"Off")));
+    }
+    // Ask GitHub for a newer release, and install it if the checksum matches.
+    void check_for_updates(HWND w, bool interactive) {
+        if (PROJECT_URL_W[0] == L'\0') {
+            if (interactive)
+                MessageBoxW(w,
+                            tr(config,
+                               L"Bản build này không có địa chỉ dự án nên không kiểm tra cập nhật "
+                               L"được.",
+                               L"This build has no project address, so it cannot check for updates.")
+                                .c_str(),
+                            L"ZaloSnooze", MB_OK | MB_ICONINFORMATION);
+            return;
+        }
+        auto result = snooze::check_update(PROJECT_URL_W, APP_VERSION_W);
+        if (!result.problem.empty()) {
+            if (interactive)
+                MessageBoxW(w, result.problem.c_str(), L"ZaloSnooze", MB_OK | MB_ICONWARNING);
+            return;
+        }
+        auto updated = config;
+        updated.last_update_check = static_cast<int>(std::time(nullptr));
+        try {
+            updated.save(paths.config);
+            config = updated;
+        } catch (const std::exception&) {
+        }
+        if (!result.available) {
+            if (interactive) {
+                auto latest = tr(config, L"Bạn đang dùng bản mới nhất (",
+                                 L"You are on the latest version (") +
+                              std::wstring(APP_VERSION_W) + L").";
+                MessageBoxW(w, latest.c_str(), L"ZaloSnooze", MB_OK | MB_ICONINFORMATION);
+            }
+            return;
+        }
+        auto question = tr(config, L"Bản ", L"Version ") + result.version +
+                        tr(config, L" đã phát hành. Tải và cài đặt bây giờ?",
+                           L" is available. Download and install it now?");
+        if (MessageBoxW(w, question.c_str(), L"ZaloSnooze", MB_YESNO | MB_ICONQUESTION) != IDYES)
+            return;
+        std::wstring problem;
+        if (!snooze::install_update(result, problem)) {
+            MessageBoxW(w, problem.c_str(), L"ZaloSnooze", MB_OK | MB_ICONERROR);
+            return;
+        }
+        EndDialog(w, 0);
     }
     void refresh(HWND w) {
         SetWindowTextW(w, L"ZaloSnooze v" APP_VERSION_W);
         update_startup_state(w);
         set(w, IDC_MINIMIZE,
-            tr(config, L"Thu nhỏ Zalo xuống thanh tác vụ thay vì tray",
-               L"Minimize Zalo to the taskbar instead of the tray"));
+            tr(config, L"Giữ Zalo trên thanh tác vụ thay vì trong khay hệ thống",
+               L"Keep Zalo on the taskbar instead of in the tray"));
         CheckDlgButton(w, IDC_MINIMIZE, config.minimize_to_taskbar ? BST_CHECKED : BST_UNCHECKED);
         set(w, IDC_INTRO,
             config.minimize_to_taskbar
                 ? tr(config,
-                     L"Bật một lần để Zalo thu nhỏ xuống thanh tác vụ mỗi khi đăng nhập Windows. "
-                     L"Sau đó, đóng cửa sổ này.",
-                     L"Enable once to start Zalo minimized on the taskbar at every Windows "
-                     L"sign-in. Then close this window.")
+                     L"Bật một lần, mỗi lần đăng nhập Windows Zalo sẽ mở thu nhỏ trên thanh tác vụ. "
+                     L"Sau đó đóng cửa sổ này.",
+                     L"Turn this on once and Zalo opens minimized on the taskbar at every sign-in. "
+                     L"Then close this window.")
                 : tr(config,
-                     L"Bật một lần để Zalo vào tray mỗi khi đăng nhập Windows. Sau đó, đóng cửa "
-                     L"sổ này.",
-                     L"Enable once to start Zalo in the tray at every Windows sign-in. Then close "
+                     L"Bật một lần, mỗi lần đăng nhập Windows Zalo sẽ mở trong khay hệ thống. Sau "
+                     L"đó đóng cửa sổ này.",
+                     L"Turn this on once and Zalo opens in the tray at every sign-in. Then close "
                      L"this window."));
         Config resolved;
         std::wstring configuration_error;
@@ -538,13 +587,16 @@ struct Main {
         if (!configuration_error.empty())
             ready = configuration_error;
         else if (displayed_startup == StartupState::DisabledByWindows)
-            ready = tr(config, L"Windows đã tắt startup. Mở Công cụ > Startup Windows để bật lại.",
-                       L"Windows disabled startup. Open Tools > Windows startup settings to "
-                       L"re-enable it.");
+            ready = tr(config,
+                       L"Windows đang chặn tự khởi động. Mở Công cụ > Cài đặt khởi động Windows để "
+                       L"bật lại.",
+                       L"Windows is blocking automatic startup. Use Tools > Windows startup "
+                       L"settings to turn it back on.");
         else if (displayed_startup == StartupState::Unknown)
-            ready =
-                tr(config, L"Không đọc được trạng thái startup. Kiểm tra cài đặt startup Windows.",
-                   L"Startup state is unavailable. Check Windows startup settings.");
+            ready = tr(config,
+                       L"Không đọc được trạng thái tự khởi động. Kiểm tra cài đặt khởi động trong "
+                       L"Windows.",
+                       L"The startup state could not be read. Check Windows startup settings.");
         else if (available != targets.size())
             ready = tr(config, L"Có đường dẫn Zalo không còn tồn tại. Kiểm tra vị trí cài.",
                        L"A selected Zalo path is unavailable. Check Zalo locations.");
@@ -566,7 +618,7 @@ struct Main {
         AppendMenuW(tools, MF_STRING, IDM_SETTINGS,
                     tr(config, L"Vị trí Zalo...", L"Zalo locations...").c_str());
         AppendMenuW(tools, MF_STRING, IDM_WINDOWS_STARTUP,
-                    tr(config, L"Startup Windows...", L"Windows startup settings...").c_str());
+                    tr(config, L"Cài đặt khởi động Windows...", L"Windows startup settings...").c_str());
         AppendMenuW(language, MF_STRING | (english(config) ? 0 : MF_CHECKED), IDM_VI,
                     L"Tiếng Việt");
         AppendMenuW(language, MF_STRING | (english(config) ? MF_CHECKED : 0), IDM_EN, L"English");
@@ -603,6 +655,8 @@ struct Main {
                 self->update_icons(w);
                 self->create_tooltips(w);
                 self->initialized = true;
+                if (static_cast<int>(std::time(nullptr)) - self->config.last_update_check >= 86400)
+                    PostMessageW(w, WM_APP + 12, 0, 0);
                 return TRUE;
             }
             if (message == WM_ACTIVATE && LOWORD(wp) != WA_INACTIVE && self->initialized) {
@@ -614,6 +668,10 @@ struct Main {
                     self->result.clear();
                     self->refresh(w);
                 }
+                return TRUE;
+            }
+            if (message == WM_APP + 12) {
+                self->check_for_updates(w, false);
                 return TRUE;
             }
             if (message == WM_DPICHANGED) {
@@ -723,32 +781,23 @@ struct Main {
                                     L"\n\n" +
                                     (self->config.minimize_to_taskbar
                                          ? tr(self->config,
-                                              L"Thu nhỏ Zalo xuống thanh tác vụ, rồi tự thoát.",
+                                              L"Zalo mở thu nhỏ trên thanh tác vụ, rồi ứng "
+                                              L"dụng tự thoát.",
                                               L"Starts Zalo minimized on the taskbar, then exits.")
-                                         : tr(self->config, L"Đưa Zalo xuống tray, rồi tự thoát.",
+                                         : tr(self->config,
+                                              L"Zalo mở trong khay hệ thống, rồi ứng dụng tự "
+                                              L"thoát.",
                                               L"Starts Zalo in the tray, then exits.")) +
-                                    tr(self->config, L"\nKhông service, không runtime cài thêm.",
-                                       L"\nNo service or extra runtime installation.") +
+                                    tr(self->config, L"\nKhông chạy nền, không cần cài thêm gì.",
+                                       L"\nNothing runs in the background, no extra runtime.") +
                                     L"\n\nMIT License · © 2026 ZaloSnooze contributors"};
                     DialogBoxParamW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDD_ABOUT), w,
                                     about_proc, reinterpret_cast<LPARAM>(&about));
                     return TRUE;
                 }
-                case IDM_UPDATES: {
-                    std::wstring url = PROJECT_URL_W;
-                    if (url.empty()) {
-                        MessageBoxW(w,
-                                    tr(self->config,
-                                       L"Bản build này chưa được cấu hình địa chỉ dự án. Không có "
-                                       L"kiểm tra cập nhật tự động.",
-                                       L"This build has no project URL configured. No automatic "
-                                       L"update check is performed.")
-                                        .c_str(),
-                                    L"ZaloSnooze", MB_OK | MB_ICONINFORMATION);
-                    } else
-                        open_target(w, url + L"/releases");
+                case IDM_UPDATES:
+                    self->check_for_updates(w, true);
                     return TRUE;
-                }
                 case IDM_EXIT:
                 case IDCANCEL:
                     EndDialog(w, 0);

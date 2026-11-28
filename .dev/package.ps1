@@ -15,7 +15,7 @@ if ($info.ProductVersion -cne $version) { throw 'Executable version differs from
 $imports = & (Join-Path $tools.Bin 'objdump.exe') -p $exe
 if ($LASTEXITCODE -ne 0 -or ($imports -join "`n") -notmatch 'pei-i386') { throw 'Portable executable must be x86.' }
 $dlls = @($imports | Select-String 'DLL Name:\s*(\S+)' | ForEach-Object { $_.Matches[0].Groups[1].Value.ToLowerInvariant() })
-$allowed = @('advapi32.dll','comctl32.dll','comdlg32.dll','dwmapi.dll','gdi32.dll','kernel32.dll','msvcrt.dll','ole32.dll','oleaut32.dll','shell32.dll','shlwapi.dll','user32.dll','version.dll','bcrypt.dll','ntdll.dll')
+$allowed = @('advapi32.dll','comctl32.dll','comdlg32.dll','dwmapi.dll','gdi32.dll','kernel32.dll','msvcrt.dll','ole32.dll','oleaut32.dll','shell32.dll','shlwapi.dll','user32.dll','version.dll','bcrypt.dll','ntdll.dll','winhttp.dll')
 foreach ($dll in $dlls) { if ($allowed -notcontains $dll -and $dll -notlike 'api-ms-win-*') { throw "Unexpected runtime DLL dependency: $dll" } }
 if (-not $InnoCompiler) {
     $found = Get-Command ISCC.exe -ErrorAction SilentlyContinue

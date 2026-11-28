@@ -54,7 +54,21 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          $version = $env:GITHUB_REF_NAME -replace '^v', ''
+          $lines = Get-Content CHANGELOG.md
+          $start = [Array]::IndexOf($lines, "## $version")
+          if ($start -lt 0) { throw "CHANGELOG.md has no section for $version." }
+          $notes = @()
+          for ($i = $start + 1; $i -lt $lines.Count -and -not $lines[$i].StartsWith('## '); $i++) {
+            $notes += $lines[$i]
+          }
+          while ($notes.Count -gt 0 -and [string]::IsNullOrWhiteSpace($notes[-1])) {
+            $notes = $notes[0..($notes.Count - 2)]
+          }
+          if ($notes.Count -eq 0) { throw "The $version section in CHANGELOG.md is empty." }
+          $notes | Set-Content release-notes.txt -Encoding utf8
           $assets = Get-ChildItem .dev/release -File |
             Where-Object { $_.Name -like '*Setup.exe' -or $_.Name -like '*Portable-x86.zip' } |
             ForEach-Object FullName
-          gh release create $env:GITHUB_REF_NAME @assets --generate-notes --verify-tag
+          gh release create $env:GITHUB_REF_NAME @assets --title "ZaloSnooze $version" `
+            --notes-file release-notes.txt --verify-tag

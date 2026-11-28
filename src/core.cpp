@@ -161,10 +161,18 @@ void write_atomic(const fs::path& path, const std::wstring& text) {
             auto error = GetLastError();
             if (error != ERROR_FILE_NOT_FOUND && error != ERROR_PATH_NOT_FOUND)
                 fail(error_text(L"Read settings", error));
+            if (!MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_WRITE_THROUGH))
+                fail(error_text(L"Replace settings"));
+        } else if (!ReplaceFileW(path.c_str(), temp.c_str(), nullptr,
+                                 REPLACEFILE_IGNORE_MERGE_ERRORS, nullptr, nullptr)) {
+            // Some file systems cannot replace in place; fall back and accept the new file.
+            auto error = GetLastError();
+            if (error != ERROR_NOT_SUPPORTED && error != ERROR_INVALID_FUNCTION)
+                fail(error_text(L"Replace settings", error));
+            if (!MoveFileExW(temp.c_str(), path.c_str(),
+                             MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+                fail(error_text(L"Replace settings"));
         }
-        if (!MoveFileExW(temp.c_str(), path.c_str(),
-                         MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-            fail(error_text(L"Replace settings"));
     } catch (...) {
         DeleteFileW(temp.c_str());
         throw;
@@ -217,8 +225,33 @@ std::wstring join_list(const std::vector<std::wstring>& values) {
 static fs::path normalized(const fs::path& path) {
     return fs::absolute(path).lexically_normal();
 }
+static bool versioned_child(const fs::path& launcher, const fs::path& child) {
+    if (!equal(launcher.filename().wstring(), child.filename().wstring()))
+        return false;
+    if (!equal(launcher.parent_path().wstring(), child.parent_path().parent_path().wstring()))
+        return false;
+    auto folder = lower(child.parent_path().filename().wstring());
+    auto prefix = lower(launcher.stem().wstring()) + L"-";
+    if (folder.rfind(prefix, 0) != 0 || folder.size() == prefix.size())
+        return false;
+    bool digit = false;
+    for (auto c : folder.substr(prefix.size())) {
+        if (c >= L'0' && c <= L'9')
+            digit = true;
+        else if (c == L'.' && digit)
+            digit = false;
+        else
+            return false;
+    }
+    return digit;
+}
+// Zalo keeps a stable Zalo.exe launcher beside a Zalo-<version> folder that changes on every
+// update. Either form counts as the same installation.
 bool same_installation(const fs::path& configured, const fs::path& running) {
-    return equal(normalized(configured).wstring(), normalized(running).wstring());
+    auto a = normalized(configured), b = normalized(running);
+    if (equal(a.wstring(), b.wstring()))
+        return true;
+    return versioned_child(a, b) || versioned_child(b, a);
 }
 std::wstring extract_exe(const std::wstring& command) {
     auto value = trim(expand(command));
@@ -266,9 +299,17 @@ InternetState internet_state() {
                : InternetState::Offline;
 }
 static void add_installation(std::vector<std::wstring>& paths, const std::wstring& candidate) {
-    if (std::none_of(paths.begin(), paths.end(),
-                     [&](const auto& path) { return equal(path, candidate); }))
-        paths.push_back(candidate);
+    for (auto& path : paths) {
+        if (equal(path, candidate))
+            return;
+        if (same_installation(path, candidate)) {
+            // Keep the launcher, not its versioned child, whichever arrived first.
+            if (versioned_child(fs::path(path), fs::path(candidate)))
+                path = candidate;
+            return;
+        }
+    }
+    paths.push_back(candidate);
 }
 bool zalo_executable(const std::wstring& path) {
     return !path.empty() && equal(fs::path(path).filename().wstring(), L"Zalo.exe") &&
@@ -395,6 +436,8 @@ void Config::load(const fs::path& path) {
                 launch_at_startup = equal(value, L"true");
             else if (key == L"minimizetotaskbar")
                 minimize_to_taskbar = equal(value, L"true");
+            else if (key == L"lastupdatecheck")
+                last_update_check = positive(value, 2000000000);
         } catch (
             const std::exception&) { /* Malformed values keep defaults; unreadable files do not. */
         }
@@ -431,7 +474,8 @@ void Config::save(const fs::path& path) const {
         {L"MinWidth", std::to_wstring(min_width)},
         {L"MinHeight", std::to_wstring(min_height)},
         {L"LaunchAtStartup", launch_at_startup ? L"true" : L"false"},
-        {L"MinimizeToTaskbar", minimize_to_taskbar ? L"true" : L"false"}};
+        {L"MinimizeToTaskbar", minimize_to_taskbar ? L"true" : L"false"},
+        {L"LastUpdateCheck", std::to_wstring(last_update_check)}};
     std::wstring output, line;
     std::wistringstream input(read_text(path));
     while (std::getline(input, line)) {

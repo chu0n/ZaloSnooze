@@ -41,6 +41,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             require_standard_user();
             if (startup_registered(paths))
                 set_startup(paths, false);
+            restore_zalo_startup();
             return 0;
         }
         Config config;
