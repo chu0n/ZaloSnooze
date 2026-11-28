@@ -11,7 +11,7 @@ ZaloSnooze starts Zalo when you sign in to Windows, sends its window to the tray
 - **Setup:** run `ZaloSnooze-<version>-Setup.exe` from the downloads page. It installs for the current account only and needs no administrator rights.
 - **Portable:** unzip the whole `Portable-x86.zip` folder somewhere writable, then open `ZaloSnooze.exe`. Don't run it from inside the ZIP.
 
-Moving a portable copy? Keep the folder together and enable startup again afterwards. The packages are unsigned, so SmartScreen may ask once.
+Running Setup again updates the installed copy in place, or repairs it, and keeps your settings. Moving a portable copy? Keep the folder together and enable startup again afterwards. The packages are unsigned, so SmartScreen may ask once.
 
 ## Use
 

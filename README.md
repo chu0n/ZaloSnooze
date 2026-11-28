@@ -11,7 +11,7 @@ ZaloSnooze mở Zalo khi bạn đăng nhập Windows, đưa cửa sổ vào khay
 - **Bản Setup:** chạy `ZaloSnooze-<version>-Setup.exe` trong trang tải xuống. Setup chỉ cài cho tài khoản hiện tại và không cần quyền quản trị.
 - **Bản portable:** giải nén cả thư mục `Portable-x86.zip` vào nơi có quyền ghi rồi mở `ZaloSnooze.exe`. Đừng chạy trực tiếp trong tệp ZIP.
 
-Nếu bạn di chuyển bản portable, hãy giữ nguyên cả thư mục và bật lại tự khởi động sau đó. Các gói chưa được ký số nên SmartScreen có thể hỏi một lần.
+Chạy lại Setup sẽ cập nhật hoặc sửa bản đang cài tại chỗ và giữ nguyên cài đặt của bạn. Nếu bạn di chuyển bản portable, hãy giữ nguyên cả thư mục và bật lại tự khởi động sau đó. Các gói chưa được ký số nên SmartScreen có thể hỏi một lần.
 
 ## Sử dụng
 

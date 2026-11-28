@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Running Setup over an existing install now updates or repairs it in place: the app, shortcuts, and uninstaller are refreshed, and your current choices (tray or taskbar, update checks) are kept. The tasks page only appears for a fresh install.
+
 ## 1.1.0
 
 - Automatic updates: ZaloSnooze asks GitHub for the newest release on the schedule you choose (every launch, daily, or weekly) and offers it. **Help → Check for updates** does the same on demand, and the box in the main window turns the check off.

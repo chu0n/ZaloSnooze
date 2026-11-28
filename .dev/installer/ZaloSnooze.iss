@@ -5,6 +5,10 @@
 #ifndef InstallerAppId
   #define InstallerAppId "{{D6126722-6785-4DA8-BF04-45427867FF21}"
 #endif
+; Same identity as InstallerAppId, without the escaping Inno needs in [Setup].
+#ifndef InstallerAppKey
+  #define InstallerAppKey "{D6126722-6785-4DA8-BF04-45427867FF21}"
+#endif
 #ifndef InstallerAppName
   #define InstallerAppName "ZaloSnooze"
 #endif
@@ -60,11 +64,40 @@ Name: "{autodesktop}\{#InstallerAppName}"; Filename: "{app}\ZaloSnooze.exe"; Par
 Type: files; Name: "{autoprograms}\{#InstallerAppName}\Uninstall {#InstallerAppName}.lnk"
 
 [Run]
-Filename: "{app}\ZaloSnooze.exe"; Parameters: "--install-options --taskbar={code:TaskValue|taskbar} --updates={code:TaskValue|updates}"; Flags: runasoriginaluser waituntilterminated; Check: UserMode
+Filename: "{app}\ZaloSnooze.exe"; Parameters: "--install-options --taskbar={code:TaskValue|taskbar} --updates={code:TaskValue|updates}"; Flags: runasoriginaluser waituntilterminated; Check: FreshInstall
 Filename: "{app}\ZaloSnooze.exe"; Parameters: "--enable-startup{code:SilentFlag}"; Description: "Configure startup for my account"; Flags: runasoriginaluser waituntilterminated; Tasks: startup
 Filename: "{app}\ZaloSnooze.exe"; Parameters: "--settings"; Description: "Open ZaloSnooze"; Flags: postinstall nowait skipifsilent runasoriginaluser
 
 [Code]
+var
+  UpdatingExisting: Boolean;
+
+function DetectPreviousInstall: Boolean;
+var
+  Key: String;
+begin
+  Key := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#InstallerAppKey}_is1';
+  Result := RegKeyExists(HKCU, Key) or RegKeyExists(HKLM, Key);
+end;
+
+function InitializeSetup(): Boolean;
+begin
+  UpdatingExisting := DetectPreviousInstall;
+  Result := True;
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  { An in-place update keeps the choices that are already in place. }
+  Result := UpdatingExisting and (PageID = wpSelectTasks);
+end;
+
+function FreshInstall: Boolean;
+begin
+  { Options are per user, so an all-user install leaves them to each account. }
+  Result := (not UpdatingExisting) and (not IsAdminInstallMode);
+end;
+
 function TaskValue(Param: String): String;
 begin
   if WizardIsTaskSelected(Param) then Result := '1' else Result := '0';
@@ -73,12 +106,6 @@ end;
 function SilentFlag(Param: String): String;
 begin
   if WizardSilent then Result := ' --no-prompt' else Result := '';
-end;
-
-function UserMode: Boolean;
-begin
-  { Options are per user, so an all-user install leaves them to each account. }
-  Result := not IsAdminInstallMode;
 end;
 
 function InitializeUninstall(): Boolean;
