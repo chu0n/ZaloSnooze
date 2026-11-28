@@ -34,9 +34,21 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             return show_gui(paths);
         std::wstring command = arguments[1];
         quiet = command == L"--startup" || command == L"--uninstall-user";
-        if (count != 2)
-            fail(L"Unknown command. Use --settings, --run, --startup, --enable-startup, or "
-                 L"--uninstall-user.");
+        bool no_prompt = false, taskbar = false, updates = false;
+        bool taskbar_given = false, updates_given = false;
+        for (int index = 2; index < count; ++index) {
+            std::wstring option = arguments[index];
+            if (option == L"--no-prompt")
+                no_prompt = true;
+            else if (option.rfind(L"--taskbar=", 0) == 0) {
+                taskbar = option.substr(10) == L"1";
+                taskbar_given = true;
+            } else if (option.rfind(L"--updates=", 0) == 0) {
+                updates = option.substr(10) == L"1";
+                updates_given = true;
+            } else
+                fail(L"Unknown option: " + option);
+        }
         if (command == L"--uninstall-user") {
             require_standard_user();
             if (startup_registered(paths))
@@ -44,11 +56,26 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             restore_zalo_startup();
             return 0;
         }
-        Config config;
-        if (command == L"--enable-startup") {
-            configure_startup(nullptr, paths, config, true);
+        if (command == L"--install-options") {
+            if (!taskbar_given && !updates_given)
+                fail(L"No install options were given.");
+            Config updated;
+            updated.load(paths.config);
+            if (taskbar_given)
+                updated.minimize_to_taskbar = taskbar;
+            if (updates_given)
+                updated.update_check = updates;
+            updated.save(paths.config);
             return 0;
         }
+        Config config;
+        if (command == L"--enable-startup") {
+            configure_startup(nullptr, paths, config, true, !no_prompt);
+            return 0;
+        }
+        if (count != 2)
+            fail(L"Unknown command. Use --settings, --run, --startup, --enable-startup, or "
+                 L"--uninstall-user.");
         config.load(paths.config);
         if (command == L"--run")
             return run_watcher(config, paths);

@@ -16,6 +16,8 @@ public static class SnoozeUi {
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr window, StringBuilder text, int size);
     [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr window, int id);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr window);
+    [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr wp, IntPtr lp);
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr wp, IntPtr lp);
     public static IntPtr Find(uint pid, string title) {
         IntPtr found = IntPtr.Zero;
@@ -65,10 +67,32 @@ try {
     $meta = TextOf $window 1001
     if ($meta -notmatch '^(Portable|Installed)') { throw 'The installation line is missing.' }
     if ($meta.Length -lt 10 -or $meta -notmatch ':') { throw 'The startup status line is incomplete.' }
+    $auto = [SnoozeUi]::GetDlgItem($window, 1118)
+    $frequency = [SnoozeUi]::GetDlgItem($window, 1119)
+    if (-not [SnoozeUi]::IsWindowVisible($auto) -or
+        -not [SnoozeUi]::IsWindowVisible($frequency)) { throw 'The update controls are missing.' }
+    if (-not [SnoozeUi]::IsWindowEnabled($frequency)) {
+        throw 'The update frequency is disabled while checking is on.'
+    }
+    [void][SnoozeUi]::SendMessage($auto, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero)
+    Start-Sleep -Milliseconds 400
+    if ([SnoozeUi]::IsWindowEnabled($frequency)) {
+        throw 'The update frequency stayed enabled after turning updates off.'
+    }
+    $ini = Join-Path $temporary 'ZaloSnooze.ini'
+    if (-not (Test-Path -LiteralPath $ini)) { throw 'Turning updates off did not save settings.' }
+    if ((Get-Content -LiteralPath $ini -Raw) -notmatch 'UpdateCheck=false') {
+        throw 'The update setting was not saved.'
+    }
+    [void][SnoozeUi]::SendMessage($auto, 0x00F5, [IntPtr]::Zero, [IntPtr]::Zero)
+    Start-Sleep -Milliseconds 400
+    if (-not [SnoozeUi]::IsWindowEnabled($frequency)) {
+        throw 'The update frequency stayed disabled after turning updates on.'
+    }
     [void][SnoozeUi]::PostMessage($window, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)
     if (-not $process.WaitForExit(10000)) { throw 'The settings window did not close.' }
     if ($process.ExitCode -ne 0) { throw "Unexpected exit code: $($process.ExitCode)" }
-    Write-Output 'PASS: settings window, startup button, status line, clean exit'
+    Write-Output 'PASS: settings window, startup button, update controls, status line, clean exit'
 } finally {
     if ($process -and -not $process.HasExited) { $process.Kill() }
     Remove-Item -LiteralPath $temporary -Recurse -Force -ErrorAction SilentlyContinue

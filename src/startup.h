@@ -23,6 +23,7 @@ struct ZaloStartupEntry {
 std::vector<ZaloStartupEntry> find_zalo_startup(const Config& targets);
 void disable_zalo_startup(const std::vector<ZaloStartupEntry>& entries);
 void restore_zalo_startup();
-void configure_startup(HWND owner, const Paths& paths, Config& config, bool enabled);
+void configure_startup(HWND owner, const Paths& paths, Config& config, bool enabled,
+                       bool prompt = true);
 void apply_startup(const Paths& paths, Config& config, bool enabled);
 } // namespace snooze

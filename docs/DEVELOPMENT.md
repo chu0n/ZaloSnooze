@@ -60,9 +60,25 @@ Pushes to `main` and pull requests only build and test. The tag workflow refuses
 | `src/gui.cpp` | Settings window, menus, About, prompts |
 | `src/main.cpp` | Command routing and the top-level error box |
 
-Settings live beside the executable, or in Local AppData when the `installed.ini` marker is present. Keys: `ZaloExe`, `ProcessName`, `Language`, `WindowClass`, `LogFile`, `GraceSeconds`, `MaxSeconds`, `MinWidth`, `MinHeight`, `LaunchAtStartup`, `MinimizeToTaskbar`, `LastUpdateCheck`.
+Settings live beside the executable, or in Local AppData when the `installed.ini` marker is present. Keys: `ZaloExe`, `ProcessName`, `Language`, `WindowClass`, `LogFile`, `GraceSeconds`, `MaxSeconds`, `MinWidth`, `MinHeight`, `LaunchAtStartup`, `MinimizeToTaskbar`, `UpdateCheck`, `UpdateFrequency` (`launch`, `daily`, `weekly`), `LastUpdateCheck`.
 
-Commands: `--settings` opens the window, `--run` watches once, `--startup` is the sign-in entry, `--enable-startup` runs setup, `--uninstall-user` removes startup and puts Zalo's entries back.
+Commands: `--settings` opens the window, `--run` watches once, `--startup` is the sign-in entry, `--enable-startup` runs setup, `--install-options --taskbar=0|1 --updates=0|1` applies the installer choices, `--uninstall-user` removes startup and puts Zalo entries back.
+
+## Update security
+
+Updaters are a favourite target. Notepad++'s WinGUp was abused over a plain-HTTP update channel, CCleaner shipped a trojan from a compromised build server, and ASUS Live Update was used to push malware through hijacked infrastructure. Two lessons matter here: never trust a downgradeable channel, and never run bytes the publisher did not publish.
+
+| Control | Why it is there |
+| --- | --- |
+| HTTPS only, TLS 1.2 floor | neither the metadata nor the installer can be downgraded to plain text |
+| Host allowlist (`github.com`, `api.github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com`), re-checked after redirects | a hijacked redirect cannot aim the download at another server |
+| SHA-256 digest published by GitHub must match | the bytes must be the exact asset attached to the release |
+| Missing digest means refusal | there is no "unknown integrity" path |
+| Inno Setup data marker required | a random payload with a matching hash is still rejected |
+| No self-replacement of the running binary | the installer swaps files only after the app exits |
+| No silent download | the user sees the version and confirms before anything is fetched |
+
+The build is unsigned, so Windows cannot vouch for the publisher; these checks cover the transport and the artifact instead. Keep them when changing the update path.
 
 ## Artwork
 

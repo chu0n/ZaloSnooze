@@ -28,9 +28,11 @@ icon opens the selected one. Automatic detection, custom paths, and several
 installations are supported. Logging is off by default; set LogFile in
 ZaloSnooze.ini to turn it on.
 
-Updates: the app asks GitHub for the newest release at most once a day and offers
-it when there is one, checking the SHA-256 published with the release before it
-runs the installer. Help > Check for updates does the same on demand.
+Updates: tick or untick "Check for updates automatically" in the window, and pick
+every launch, daily, or weekly next to it. When a newer release exists the app
+downloads it from GitHub over HTTPS, checks the SHA-256 published with that
+release and that the file is an Inno Setup installer, then runs it. Help > Check
+for updates does the same on demand.
 
 This is a one-shot helper, not a service and not a privacy tool. A brief window
 flash is still possible, ARM64 leans on Windows x86 emulation, and nothing watches

@@ -19,7 +19,24 @@ struct Internet {
     Internet& operator=(const Internet&) = delete;
 };
 
-// One HTTPS GET with WinHTTP. The body is small (release metadata or a few MB installer).
+// Only GitHub hosts may serve an update. A redirected response is re-checked, so a tampered
+// redirect cannot point the app at another server.
+bool allowed_host(const std::wstring& host) {
+    for (const wchar_t* allowed : {L"github.com", L"api.github.com",
+                                   L"objects.githubusercontent.com",
+                                   L"release-assets.githubusercontent.com"})
+        if (equal(host, allowed))
+            return true;
+    return false;
+}
+
+std::wstring host_of(const std::wstring& url) {
+    auto rest = url.rfind(L"https://", 0) == 0 ? url.substr(8) : std::wstring();
+    auto slash = rest.find(L'/');
+    return slash == std::wstring::npos ? rest : rest.substr(0, slash);
+}
+
+// One HTTPS GET with WinHTTP at TLS 1.2 or newer. The body is small (release metadata, installer).
 std::string https_get(const std::wstring& url, std::wstring& problem) {
     auto rest = url.rfind(L"https://", 0) == 0 ? url.substr(8) : std::wstring();
     if (rest.empty()) {
@@ -29,8 +46,8 @@ std::string https_get(const std::wstring& url, std::wstring& problem) {
     auto slash = rest.find(L'/');
     auto host = slash == std::wstring::npos ? rest : rest.substr(0, slash);
     auto path = slash == std::wstring::npos ? std::wstring(L"/") : rest.substr(slash);
-    if (host.empty()) {
-        problem = L"The update address has no host name.";
+    if (!allowed_host(host)) {
+        problem = L"The update address is not a GitHub host.";
         return {};
     }
     Internet session(WinHttpOpen(L"ZaloSnooze", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
@@ -39,6 +56,9 @@ std::string https_get(const std::wstring& url, std::wstring& problem) {
         problem = L"Cannot open a connection to GitHub.";
         return {};
     }
+    DWORD protocols = WINHTTP_FLAG_SECURE_PROTOCOL_TLS1_2;
+    WinHttpSetOption(session.value, WINHTTP_OPTION_SECURE_PROTOCOLS, &protocols,
+                     sizeof(protocols));
     WinHttpSetTimeouts(session.value, 4000, 4000, 8000, 8000);
     Internet connection(WinHttpConnect(session.value, host.c_str(), INTERNET_DEFAULT_HTTPS_PORT, 0));
     if (!connection.value) {
@@ -70,6 +90,16 @@ std::string https_get(const std::wstring& url, std::wstring& problem) {
     if (status != 200) {
         problem = L"GitHub answered with status " + std::to_wstring(status) + L".";
         return {};
+    }
+    // A redirect lands on a different GitHub host; check the address that was really used.
+    wchar_t final_url[2048]{};
+    DWORD final_size = sizeof(final_url) - sizeof(wchar_t);
+    if (WinHttpQueryOption(request.value, WINHTTP_OPTION_URL, final_url, &final_size)) {
+        auto final_host = host_of(std::wstring(final_url));
+        if (!allowed_host(final_host)) {
+            problem = L"The download was redirected away from GitHub. Nothing was installed.";
+            return {};
+        }
     }
     std::string body;
     for (;;) {
@@ -244,6 +274,11 @@ bool install_update(const Update& update, std::wstring& problem) {
     }
     if (!equal(expected, wide(sha256_hex(body)))) {
         problem = L"The download does not match the published checksum. Nothing was installed.";
+        return false;
+    }
+    // The asset must actually be an Inno Setup installer, not just a file with a matching hash.
+    if (body.find("Inno Setup Setup Data") == std::string::npos) {
+        problem = L"The download is not a ZaloSnooze installer. Nothing was installed.";
         return false;
     }
     auto target = fs::temp_directory_path() / (L"ZaloSnooze-" + update.version + L"-Setup.exe");

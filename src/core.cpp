@@ -436,7 +436,13 @@ void Config::load(const fs::path& path) {
                 launch_at_startup = equal(value, L"true");
             else if (key == L"minimizetotaskbar")
                 minimize_to_taskbar = equal(value, L"true");
-            else if (key == L"lastupdatecheck")
+            else if (key == L"updatecheck")
+                update_check = equal(value, L"true");
+            else if (key == L"updatefrequency") {
+                auto frequency = lower(unquote(trim(value)));
+                if (frequency == L"launch" || frequency == L"daily" || frequency == L"weekly")
+                    update_frequency = frequency;
+            } else if (key == L"lastupdatecheck")
                 last_update_check = positive(value, 2000000000);
         } catch (
             const std::exception&) { /* Malformed values keep defaults; unreadable files do not. */
@@ -475,6 +481,8 @@ void Config::save(const fs::path& path) const {
         {L"MinHeight", std::to_wstring(min_height)},
         {L"LaunchAtStartup", launch_at_startup ? L"true" : L"false"},
         {L"MinimizeToTaskbar", minimize_to_taskbar ? L"true" : L"false"},
+        {L"UpdateCheck", update_check ? L"true" : L"false"},
+        {L"UpdateFrequency", update_frequency},
         {L"LastUpdateCheck", std::to_wstring(last_update_check)}};
     std::wstring output, line;
     std::wistringstream input(read_text(path));
@@ -482,13 +490,16 @@ void Config::save(const fs::path& path) const {
         auto clean = trim(line);
         auto eq = clean.find(L'=');
         bool replace = false;
+        bool obsolete = equal(trim(clean.substr(0, eq == std::wstring::npos ? 0 : eq)),
+                              L"experimentalopacity");
         if (!clean.empty() && clean[0] != L';' && clean[0] != L'#' && eq != std::wstring::npos)
             for (const auto& item : values)
                 if (equal(trim(clean.substr(0, eq)), item.first)) {
                     replace = true;
                     break;
                 }
-        if (!replace) {
+        // Keys from removed features are dropped instead of being carried forward forever.
+        if (!replace && !obsolete) {
             if (!line.empty() && line.back() == L'\r')
                 line.pop_back();
             output += line + L"\r\n";

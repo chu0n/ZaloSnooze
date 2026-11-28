@@ -24,7 +24,11 @@ Khi đăng nhập mà Windows chưa có Internet, ZaloSnooze đợi có kết n�
 
 ## Cập nhật
 
-ZaloSnooze hỏi GitHub về bản phát hành mới nhất, tối đa một lần mỗi ngày. Khi có bản mới, ứng dụng tải Setup qua HTTPS, đối chiếu với mã SHA-256 mà GitHub công bố cho tệp đó, rồi mới chạy. **Trợ giúp → Kiểm tra cập nhật** làm việc này ngay khi bạn muốn. Không có tải ngầm.
+ZaloSnooze hỏi GitHub về bản mới theo lịch bạn chọn — mỗi lần mở, hằng ngày hoặc hằng tuần — và **Trợ giúp → Kiểm tra cập nhật** làm ngay khi bạn muốn. Ô chọn dưới nút chính tắt hẳn việc kiểm tra.
+
+Khi có bản mới, ứng dụng tải Setup từ GitHub qua TLS 1.2 trở lên, đối chiếu với mã SHA-256 mà GitHub công bố cho tệp đó, kiểm tra tệp đúng là bộ cài Inno Setup, rồi mới chạy. Bản tải về không qua được bất kỳ bước nào sẽ bị xóa, không bao giờ được chạy.
+
+Bộ cài có thể đặt sẵn hai lựa chọn: "Tự kiểm tra cập nhật" (mặc định bật) và "Zalo mở thu nhỏ trên thanh tác vụ thay vì trong khay hệ thống" (mặc định tắt, tức là dùng khay).
 
 ## Giới hạn
 

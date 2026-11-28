@@ -1,8 +1,11 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
 
-- Automatic updates: ZaloSnooze asks GitHub for the newest release at most once a day and offers it. It downloads the installer over HTTPS, compares it with the SHA-256 GitHub publishes for that asset, and only then runs it. Help > Check for updates does the same on demand.
+- Automatic updates: ZaloSnooze asks GitHub for the newest release on the schedule you choose (every launch, daily, or weekly) and offers it. **Help → Check for updates** does the same on demand, and the box in the main window turns the check off.
+- Update downloads are locked down: HTTPS with a TLS 1.2 floor, GitHub-only hosts including after redirects, the SHA-256 digest GitHub publishes for the asset must match, the file must be an Inno Setup installer, and a missing digest means nothing is installed.
+- The installer now asks how Zalo should start (tray, or minimized on the taskbar) and whether to check for updates. Both defaults match the app: tray, checking on.
+- The main window gained a "Check for updates automatically" checkbox and a frequency list next to the taskbar option.
 - Uninstalling puts back the Zalo startup entries this app turned off. It only fills in values that are still missing, never overwriting newer ones.
 - Zalo's versioned folders are matched again: a Zalo.exe launcher next to Zalo-<version>\Zalo.exe counts as one installation.
 - Saving settings keeps the existing file's permissions and attributes.

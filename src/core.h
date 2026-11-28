@@ -63,6 +63,8 @@ struct Config {
     int grace = 45, maximum = 120, min_width = 350, min_height = 300;
     bool launch_at_startup = false;
     bool minimize_to_taskbar = false;
+    bool update_check = true;
+    std::wstring update_frequency = L"daily";
     int last_update_check = 0;
     void load(const fs::path& path);
     void save(const fs::path& path) const;

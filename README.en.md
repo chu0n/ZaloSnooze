@@ -24,7 +24,11 @@ When Windows has no Internet connection at sign-in, ZaloSnooze waits for the fir
 
 ## Updates
 
-ZaloSnooze asks GitHub for the newest release at most once a day. When there is a newer version it downloads the installer over HTTPS, compares it with the SHA-256 published by GitHub for that asset, and only then runs it. **Help → Check for updates** does the same on demand. Nothing downloads in the background.
+ZaloSnooze asks GitHub for the newest release on the schedule you pick — every launch, daily, or weekly — and **Help → Check for updates** does it on demand. The box under the main button turns the check off entirely.
+
+When a newer version exists, the app downloads the installer from GitHub over TLS 1.2 or newer, compares it with the SHA-256 that GitHub publishes for that asset, checks that it is really an Inno Setup installer, and only then runs it. A download that fails any of those checks is discarded, never executed.
+
+The installer can set the schedule for you: it offers "Check for updates automatically" (on by default) and "Start Zalo minimized on the taskbar instead of in the tray" (off by default, which means the tray).
 
 ## Limits
 

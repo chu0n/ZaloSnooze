@@ -44,6 +44,8 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"; Flags: unchecked
 Name: "startup"; Description: "Start ZaloSnooze when I sign in"; GroupDescription: "Current user only:"; Flags: unchecked
+Name: "taskbar"; Description: "Start Zalo minimized on the taskbar instead of in the tray"; GroupDescription: "How Zalo starts:"; Flags: unchecked
+Name: "updates"; Description: "Check for updates automatically"; GroupDescription: "Updates:"
 
 [Files]
 Source: "{#Root}\.dev\build\ZaloSnooze.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -58,10 +60,27 @@ Name: "{autodesktop}\{#InstallerAppName}"; Filename: "{app}\ZaloSnooze.exe"; Par
 Type: files; Name: "{autoprograms}\{#InstallerAppName}\Uninstall {#InstallerAppName}.lnk"
 
 [Run]
-Filename: "{app}\ZaloSnooze.exe"; Parameters: "--enable-startup"; Description: "Configure startup for my account"; Flags: runasoriginaluser waituntilterminated; Tasks: startup
+Filename: "{app}\ZaloSnooze.exe"; Parameters: "--install-options --taskbar={code:TaskValue|taskbar} --updates={code:TaskValue|updates}"; Flags: runasoriginaluser waituntilterminated; Check: UserMode
+Filename: "{app}\ZaloSnooze.exe"; Parameters: "--enable-startup{code:SilentFlag}"; Description: "Configure startup for my account"; Flags: runasoriginaluser waituntilterminated; Tasks: startup
 Filename: "{app}\ZaloSnooze.exe"; Parameters: "--settings"; Description: "Open ZaloSnooze"; Flags: postinstall nowait skipifsilent runasoriginaluser
 
 [Code]
+function TaskValue(Param: String): String;
+begin
+  if WizardIsTaskSelected(Param) then Result := '1' else Result := '0';
+end;
+
+function SilentFlag(Param: String): String;
+begin
+  if WizardSilent then Result := ' --no-prompt' else Result := '';
+end;
+
+function UserMode: Boolean;
+begin
+  { Options are per user, so an all-user install leaves them to each account. }
+  Result := not IsAdminInstallMode;
+end;
+
 function InitializeUninstall(): Boolean;
 begin
   Result := True;

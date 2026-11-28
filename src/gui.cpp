@@ -52,6 +52,20 @@ bool english(const Config& c) {
 std::wstring tr(const Config& c, const wchar_t* vi, const wchar_t* en) {
     return english(c) ? en : vi;
 }
+int frequency_index(const std::wstring& value) {
+    return value == L"launch" ? 0 : value == L"weekly" ? 2 : 1;
+}
+const wchar_t* frequency_key(int index) {
+    return index == 0 ? L"launch" : index == 2 ? L"weekly" : L"daily";
+}
+bool update_due(const Config& config, int now) {
+    if (!config.update_check)
+        return false;
+    if (config.update_frequency == L"launch")
+        return true;
+    auto period = config.update_frequency == L"weekly" ? 7 * 86400 : 86400;
+    return now - config.last_update_check >= period;
+}
 UINT window_dpi(HWND w) {
     using GetDpi = UINT(WINAPI*)(HWND);
     auto address = GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetDpiForWindow");
@@ -164,6 +178,9 @@ void layout_main(HWND w) {
     place(IDC_STARTUP, 12, y, 296, 24);
     y += 31;
     place(IDC_MINIMIZE, 12, y, 296, 16);
+    y += 22;
+    place(IDC_AUTOCHECK, 12, y, 172, 14);
+    place(IDC_FREQUENCY, 192, y - 3, 116, 60);
     y += 22;
     int intro_height = measure(IDC_INTRO, 296);
     place(IDC_INTRO, 12, y, 296, intro_height);
@@ -548,6 +565,17 @@ struct Main {
             tr(config, L"Giữ Zalo trên thanh tác vụ thay vì trong khay hệ thống",
                L"Keep Zalo on the taskbar instead of in the tray"));
         CheckDlgButton(w, IDC_MINIMIZE, config.minimize_to_taskbar ? BST_CHECKED : BST_UNCHECKED);
+        set(w, IDC_AUTOCHECK,
+            tr(config, L"Tự kiểm tra cập nhật", L"Check for updates automatically"));
+        CheckDlgButton(w, IDC_AUTOCHECK, config.update_check ? BST_CHECKED : BST_UNCHECKED);
+        auto frequency = GetDlgItem(w, IDC_FREQUENCY);
+        if (SendMessageW(frequency, CB_GETCOUNT, 0, 0) == 0)
+            for (const auto& item : {tr(config, L"Mỗi lần mở", L"Every launch"),
+                                     tr(config, L"Hằng ngày", L"Daily"),
+                                     tr(config, L"Hằng tuần", L"Weekly")})
+                SendMessageW(frequency, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(item.c_str()));
+        SendMessageW(frequency, CB_SETCURSEL, frequency_index(config.update_frequency), 0);
+        EnableWindow(frequency, config.update_check);
         set(w, IDC_INTRO,
             config.minimize_to_taskbar
                 ? tr(config,
@@ -655,7 +683,7 @@ struct Main {
                 self->update_icons(w);
                 self->create_tooltips(w);
                 self->initialized = true;
-                if (static_cast<int>(std::time(nullptr)) - self->config.last_update_check >= 86400)
+                if (update_due(self->config, static_cast<int>(std::time(nullptr))))
                     PostMessageW(w, WM_APP + 12, 0, 0);
                 return TRUE;
             }
@@ -730,6 +758,24 @@ struct Main {
                     self->refresh(w);
                     return TRUE;
                 }
+                case IDC_AUTOCHECK: {
+                    auto updated = self->config;
+                    updated.update_check = IsDlgButtonChecked(w, IDC_AUTOCHECK) == BST_CHECKED;
+                    updated.save(self->paths.config);
+                    self->config = updated;
+                    self->refresh(w);
+                    return TRUE;
+                }
+                case IDC_FREQUENCY:
+                    if (HIWORD(wp) == CBN_SELCHANGE) {
+                        auto updated = self->config;
+                        updated.update_frequency = frequency_key(static_cast<int>(
+                            SendDlgItemMessageW(w, IDC_FREQUENCY, CB_GETCURSEL, 0, 0)));
+                        updated.save(self->paths.config);
+                        self->config = updated;
+                        self->refresh(w);
+                    }
+                    return TRUE;
                 case IDC_PATHS:
                     if (HIWORD(wp) == LBN_SELCHANGE)
                         self->select_path(w);
@@ -817,7 +863,8 @@ struct Main {
     }
 };
 } // namespace
-void configure_startup(HWND owner, const Paths& paths, Config& config, bool enabled) {
+void configure_startup(HWND owner, const Paths& paths, Config& config, bool enabled,
+                       bool prompt) {
     require_standard_user();
     ConfigLock settings(paths.config);
     config = Config{};
@@ -825,7 +872,10 @@ void configure_startup(HWND owner, const Paths& paths, Config& config, bool enab
     std::vector<ZaloStartupEntry> zalo;
     if (enabled) {
         zalo = find_zalo_startup(config.resolved(paths));
-        if (!zalo.empty()) {
+        // Unattended runs (silent install) keep Zalo's entries so nothing waits for an answer.
+        if (!zalo.empty() && !prompt)
+            zalo.clear();
+        else if (!zalo.empty()) {
             std::wstring prompt =
                 tr(config, L"Zalo đang tự khởi động cùng Windows qua các mục sau:\n",
                    L"Zalo starts with Windows through these entries:\n");
