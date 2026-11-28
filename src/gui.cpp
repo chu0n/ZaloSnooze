@@ -161,7 +161,7 @@ void layout_main(HWND w) {
         GetTextMetricsW(dc, &metrics);
         SelectObject(dc, old);
         ReleaseDC(control, dc);
-        return 11 *
+        return 10 *
                std::max(1L, (rect.bottom + metrics.tmHeight - 1) / std::max(1L, metrics.tmHeight));
     };
     auto place = [&](int id, int x, int y, int width, int height) {
@@ -173,35 +173,35 @@ void layout_main(HWND w) {
     int banner_height =
         (MulDiv(320 * units.right / 100, 180, 1600) * 10 + units.bottom - 1) / units.bottom;
     place(IDC_BANNER, 0, 0, 320, banner_height);
-    place(IDC_META, 12, banner_height + 8, 296, 12);
-    int y = banner_height + 26;
-    place(IDC_STARTUP, 12, y, 296, 24);
-    y += 31;
-    place(IDC_MINIMIZE, 12, y, 296, 16);
-    y += 22;
-    place(IDC_AUTOCHECK, 12, y, 172, 14);
-    place(IDC_FREQUENCY, 192, y - 3, 116, 60);
-    y += 22;
-    int intro_height = measure(IDC_INTRO, 296);
-    place(IDC_INTRO, 12, y, 296, intro_height);
-    y += intro_height + 10;
-    place(IDC_PATHLABEL, 12, y, 296, 12);
-    y += 15;
+    place(IDC_META, 10, banner_height + 3, 300, 10);
+    int y = banner_height + 18;
+    place(IDC_STARTUP, 10, y, 300, 21);
+    y += 26;
+    place(IDC_MINIMIZE, 10, y, 300, 13);
+    y += 17;
+    place(IDC_AUTOCHECK, 10, y, 170, 13);
+    place(IDC_FREQUENCY, 190, y - 3, 120, 60);
+    y += 17;
+    int intro_height = measure(IDC_INTRO, 300);
+    place(IDC_INTRO, 10, y, 300, intro_height);
+    y += intro_height + 5;
+    place(IDC_PATHLABEL, 10, y, 300, 10);
+    y += 11;
     int count = static_cast<int>(SendDlgItemMessageW(w, IDC_PATHS, LB_GETCOUNT, 0, 0));
-    int path_height = 10 * std::clamp(count, 1, 3) + 10;
-    place(IDC_PATHS, 12, y, 248, path_height);
-    place(IDC_SETTINGS, 264, y, 20, 20);
-    place(IDC_OPEN_ZALO, 288, y, 20, 20);
+    int path_height = 9 * std::clamp(count, 1, 2) + 5;
+    place(IDC_PATHS, 10, y, 254, path_height);
+    place(IDC_SETTINGS, 266, y, 19, 19);
+    place(IDC_OPEN_ZALO, 288, y, 19, 19);
     y += path_height;
     bool has_status = !text(w, IDC_STATUS).empty();
     ShowWindow(GetDlgItem(w, IDC_STATUS), has_status ? SW_SHOW : SW_HIDE);
     if (has_status) {
-        y += 6;
-        int status_height = measure(IDC_STATUS, 296);
-        place(IDC_STATUS, 12, y, 296, status_height);
+        y += 3;
+        int status_height = measure(IDC_STATUS, 300);
+        place(IDC_STATUS, 10, y, 300, status_height);
         y += status_height;
     }
-    fit_main_dialog(w, y + 12);
+    fit_main_dialog(w, y + 7);
 }
 struct About {
     std::wstring title, body;

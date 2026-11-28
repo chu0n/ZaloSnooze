@@ -46,5 +46,14 @@ try {
     Move-Item -LiteralPath $staged -Destination $zip -Force
 } finally { if (Test-Path -LiteralPath $temporary) { Remove-Item -LiteralPath $temporary -Recurse -Force } }
 $assets = @((Join-Path $release "ZaloSnooze-$version-Setup.exe"), $zip)
-foreach ($file in $assets) { Get-Item -LiteralPath $file | Select-Object Name, Length; Get-FileHash -LiteralPath $file -Algorithm SHA256 | Select-Object Hash }
+function Get-Sha256([string]$Path) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    $stream = [IO.File]::OpenRead($Path)
+    try { ([BitConverter]::ToString($sha.ComputeHash($stream))).Replace('-', '').ToLowerInvariant() }
+    finally { $stream.Dispose(); $sha.Dispose() }
+}
+foreach ($file in $assets) {
+    Get-Item -LiteralPath $file | Select-Object Name, Length
+    [pscustomobject]@{ Hash = Get-Sha256 $file }
+}
 Write-Host ('Runtime DLLs: ' + ($dlls -join ', '))
