@@ -14,9 +14,11 @@ UCRT64 builds x64 and cannot produce this x86 executable. None of these tools sh
 
 ## Build and test
 
+Use PowerShell 7 (`pwsh`). The scripts refuse older hosts, because Windows PowerShell 5.1 stops seeing some of its own cmdlets when PowerShell 7 is also installed: module discovery prefers the newer module folder and fails to load it.
+
 ```powershell
-.\.dev\build.ps1 -Msys2Root 'C:\msys64'
-.\.dev\test.ps1  -Msys2Root 'C:\msys64'
+pwsh .\.dev\build.ps1 -Msys2Root 'C:\msys64'
+pwsh .\.dev\test.ps1  -Msys2Root 'C:\msys64'
 ```
 
 The tests are the native state suite plus one GUI smoke check, about two seconds together. Output stays in `.dev/build/`, which Git ignores.
@@ -24,7 +26,7 @@ The tests are the native state suite plus one GUI smoke check, about two seconds
 ## Package
 
 ```powershell
-.\.dev\package.ps1 -Msys2Root 'C:\msys64'
+pwsh .\.dev\package.ps1 -Msys2Root 'C:\msys64'
 ```
 
 | File | Contents |

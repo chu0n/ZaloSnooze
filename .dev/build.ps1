@@ -1,3 +1,4 @@
+#Requires -Version 7.0
 [CmdletBinding()]
 param([string]$Msys2Root, [string]$ProjectUrl, [switch]$AppOnly)
 $ErrorActionPreference = 'Stop'

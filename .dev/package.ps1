@@ -1,3 +1,4 @@
+#Requires -Version 7.0
 [CmdletBinding()]
 param([string]$Msys2Root, [string]$InnoCompiler, [string]$Tag)
 $ErrorActionPreference = 'Stop'
@@ -46,14 +47,9 @@ try {
     Move-Item -LiteralPath $staged -Destination $zip -Force
 } finally { if (Test-Path -LiteralPath $temporary) { Remove-Item -LiteralPath $temporary -Recurse -Force } }
 $assets = @((Join-Path $release "ZaloSnooze-$version-Setup.exe"), $zip)
-function Get-Sha256([string]$Path) {
-    $sha = [Security.Cryptography.SHA256]::Create()
-    $stream = [IO.File]::OpenRead($Path)
-    try { ([BitConverter]::ToString($sha.ComputeHash($stream))).Replace('-', '').ToLowerInvariant() }
-    finally { $stream.Dispose(); $sha.Dispose() }
-}
 foreach ($file in $assets) {
-    Get-Item -LiteralPath $file | Select-Object Name, Length
-    [pscustomobject]@{ Hash = Get-Sha256 $file }
+    $item = Get-Item -LiteralPath $file
+    $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+    Write-Host ('{0}  {1} bytes  sha256:{2}' -f $item.Name, $item.Length, $hash)
 }
 Write-Host ('Runtime DLLs: ' + ($dlls -join ', '))
