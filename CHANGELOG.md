@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.1
+
+- Zalo's main window that starts already resting — when Zalo itself is configured to open minimized in the tray — is now recognized immediately instead of being re-hidden and closed for up to two minutes; the helper settles and exits after its grace period.
+- The interface is now fully one language: status lines, error boxes, the file picker, and update messages no longer mix the other language in.
+- The automatic update check announces a new version in the status line instead of opening a confirmation dialog; downloading and installing still happens only from **Help → Check for updates** after you confirm.
+- The updater is harder to abuse: the installer is stored under an unpredictable name and launched while locked, a redirect whose final address cannot be read is refused, and the TLS 1.2 floor and the safe redirect policy are enforced and verified, not just set.
+
 ## 1.2.0
 
 - Running Setup over an existing install now updates or repairs it in place: the app, shortcuts, and uninstaller are refreshed, and your current choices (tray or taskbar, update checks) are kept. The tasks page only appears for a fresh install.
