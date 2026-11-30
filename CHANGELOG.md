@@ -4,10 +4,20 @@
 
 This patch release fixes the tray-startup case, completes both interface languages, and hardens the updater.
 
-- **Fixed the tray-startup window fight.** When Zalo itself is configured to open minimized in the tray, the helper now recognizes a main window that starts resting and settles within its grace period. It previously kept such a window unsettled, re-hiding and closing it for the full two-minute watch — every time you opened Zalo.
-- **One language in every window.** Status lines, error boxes, the file picker, and update messages now follow the configured language, so Vietnamese windows no longer switch to English halfway.
-- **Quieter update checks.** The automatic check announces a new version in the status line instead of opening a confirmation dialog. Nothing is downloaded until you confirm it in **Help → Check for updates**.
-- **A harder-to-abuse updater.** The verified installer is stored under an unpredictable name and launched while its file is locked, so nothing in the shared temporary folder can take its place; a redirect whose final address cannot be read is refused, and the TLS 1.2 floor and the safe redirect policy are enforced and verified rather than assumed.
+### Fixed
+
+- **Tray-startup window fight.** When Zalo itself is configured to open minimized in the tray, the helper now recognizes a main window that starts resting and settles within its grace period, instead of re-hiding and closing it for the full two-minute watch — every time you opened Zalo ([0fedf85](https://github.com/chu0n/ZaloSnooze/commit/0fedf856ccb81b275cde0159bdb6a302138ab883), [26e772e](https://github.com/chu0n/ZaloSnooze/commit/26e772ef956baf8d40c0724541e01b9d2a5594a1)).
+
+### Changed
+
+- **One language in every window.** Status lines, error boxes, the file picker, and update messages now follow the configured language, so Vietnamese windows no longer switch to English halfway ([0fedf85](https://github.com/chu0n/ZaloSnooze/commit/0fedf856ccb81b275cde0159bdb6a302138ab883)).
+- **Quieter update checks.** The automatic check announces a new version in the status line instead of opening a confirmation dialog; nothing is downloaded until you confirm it in **Help → Check for updates** ([0fedf85](https://github.com/chu0n/ZaloSnooze/commit/0fedf856ccb81b275cde0159bdb6a302138ab883)).
+
+### Security
+
+- **Hardened updater.** The verified installer is stored under an unpredictable name and launched while its file is locked, so nothing in the shared temporary folder can take its place; a redirect whose final address cannot be read is refused, and the TLS 1.2 floor and the safe redirect policy are enforced and verified rather than assumed ([0fedf85](https://github.com/chu0n/ZaloSnooze/commit/0fedf856ccb81b275cde0159bdb6a302138ab883)).
+
+**Full changelog:** https://github.com/chu0n/ZaloSnooze/compare/v1.2.0...v1.2.1
 
 ## 1.2.0
 
