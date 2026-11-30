@@ -2,10 +2,12 @@
 
 ## 1.2.1
 
-- Zalo's main window that starts already resting — when Zalo itself is configured to open minimized in the tray — is now recognized immediately instead of being re-hidden and closed for up to two minutes; the helper settles and exits after its grace period.
-- The interface is now fully one language: status lines, error boxes, the file picker, and update messages no longer mix the other language in.
-- The automatic update check announces a new version in the status line instead of opening a confirmation dialog; downloading and installing still happens only from **Help → Check for updates** after you confirm.
-- The updater is harder to abuse: the installer is stored under an unpredictable name and launched while locked, a redirect whose final address cannot be read is refused, and the TLS 1.2 floor and the safe redirect policy are enforced and verified, not just set.
+This patch release fixes the tray-startup case, completes both interface languages, and hardens the updater.
+
+- **Fixed the tray-startup window fight.** When Zalo itself is configured to open minimized in the tray, the helper now recognizes a main window that starts resting and settles within its grace period. It previously kept such a window unsettled, re-hiding and closing it for the full two-minute watch — every time you opened Zalo.
+- **One language in every window.** Status lines, error boxes, the file picker, and update messages now follow the configured language, so Vietnamese windows no longer switch to English halfway.
+- **Quieter update checks.** The automatic check announces a new version in the status line instead of opening a confirmation dialog. Nothing is downloaded until you confirm it in **Help → Check for updates**.
+- **A harder-to-abuse updater.** The verified installer is stored under an unpredictable name and launched while its file is locked, so nothing in the shared temporary folder can take its place; a redirect whose final address cannot be read is refused, and the TLS 1.2 floor and the safe redirect policy are enforced and verified rather than assumed.
 
 ## 1.2.0
 
