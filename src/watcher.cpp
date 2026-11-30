@@ -17,7 +17,7 @@ struct Watcher {
     std::set<HWND> seen;
     std::set<DWORD> rejected;
     HWINEVENTHOOK hook = nullptr, names = nullptr;
-    bool initial = true, finishing = false, saw_window = false, acted = false;
+    bool finishing = false, saw_window = false, acted = false;
     explicit Watcher(Config c) : config(std::move(c)) {
         ProcessIdToSessionId(GetCurrentProcessId(), &session);
     }
@@ -164,18 +164,12 @@ struct Watcher {
         if (!known) {
             if (old != windows.end())
                 windows.erase(old);
-            windows.emplace(window, WindowState(pid, initial && enumeration && !visible &&
-                                                         (!config.minimize_to_taskbar || shown)));
+            windows.emplace(window, WindowState(pid, !visible));
         }
         auto& state = windows.at(window);
         if (enumeration)
             seen.insert(window);
         saw_window = true;
-        if (config.minimize_to_taskbar && !shown) {
-            state.stable = false;
-            state.hidden_seen = false;
-            return;
-        }
         int before = state.hides;
         bool close = state.observe(visible, GetTickCount64() - start);
         if (before != state.hides) {
@@ -274,7 +268,6 @@ struct Watcher {
         log(L"ZaloSnooze " APP_VERSION_W L" native x86 watcher started.");
         gather();
         scan();
-        initial = false;
         bool launched = launch_missing();
         ULONGLONG next_process = 1000, next_launch = 10000, next_scan = 0, quiet_since = 0;
         bool quiet = false;

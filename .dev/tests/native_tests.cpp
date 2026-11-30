@@ -111,6 +111,8 @@ int wmain() {
         existing.observe(false, 0);
         existing.observe(false, 1200);
         check(existing.stable, "already hidden window settles");
+        check(existing.observe(true, 1300),
+              "window that started hidden is still snoozed when shown");
 
         Config targets;
         targets.executables = standard_zalo_paths();
