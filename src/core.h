@@ -19,6 +19,9 @@ struct Handle {
 };
 std::wstring error_text(const std::wstring& action, DWORD code = GetLastError());
 [[noreturn]] void fail(const std::wstring& message);
+void set_language(const std::wstring& language);
+std::wstring say(const std::wstring& vi, const std::wstring& en);
+[[noreturn]] void fail(const std::wstring& vi, const std::wstring& en);
 std::wstring wide(const std::string& text, UINT page = CP_UTF8);
 std::string utf8(const std::wstring& text);
 std::wstring trim(std::wstring value);

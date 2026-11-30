@@ -71,10 +71,11 @@ Updaters are a favourite target. Notepad++'s WinGUp was abused over a plain-HTTP
 | Control | Why it is there |
 | --- | --- |
 | HTTPS only, TLS 1.2 floor | neither the metadata nor the installer can be downgraded to plain text |
-| Host allowlist (`github.com`, `api.github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com`), re-checked after redirects | a hijacked redirect cannot aim the download at another server |
+| Host allowlist (`github.com`, `api.github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com`), re-checked after redirects | a hijacked redirect cannot aim the download at another server; a redirect whose final address cannot be read is refused |
 | SHA-256 digest published by GitHub must match | the bytes must be the exact asset attached to the release |
 | Missing digest means refusal | there is no "unknown integrity" path |
 | Inno Setup data marker required | a random payload with a matching hash is still rejected |
+| The installer is written to a fresh file with an unpredictable name, opened for reading only, and launched while that handle stays open | nothing in the shared temporary folder can be pre-planted, swapped, or followed in place of the verified bytes |
 | No self-replacement of the running binary | the installer swaps files only after the app exits |
 | No silent download | the user sees the version and confirms before anything is fetched |
 

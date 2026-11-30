@@ -46,6 +46,10 @@ int wmain() {
         check(main_window(L"Zalo", false) && main_window(L"Zalo - Chat", false) &&
                   !main_window(L"Zalo", true),
               "main window titles");
+        set_language(L"en");
+        check(say(L"tiếng Việt", L"English") == L"English", "say picks the configured language");
+        set_language(L"vi");
+        check(say(L"tiếng Việt", L"English") == L"tiếng Việt", "say defaults to Vietnamese");
 
         auto list = split_list(L"a, \"b,c\" ,a");
         check(list.size() == 2 && list[0] == L"a" && list[1] == L"b,c", "split list");

@@ -101,7 +101,8 @@ HICON action_icon(wchar_t glyph, int size) {
             DeleteDC(dc);
         if (font)
             DeleteObject(font);
-        fail(L"Cannot create a Windows action icon.");
+        fail(L"Không tạo được biểu tượng hành động của Windows.",
+             L"Cannot create a Windows action icon.");
     }
     std::fill_n(pixels, size * size, 0);
     auto old_bitmap = SelectObject(dc, color), old_font = SelectObject(dc, font);
@@ -128,7 +129,8 @@ HICON action_icon(wchar_t glyph, int size) {
         DeleteObject(mask);
     DeleteObject(color);
     if (!icon)
-        fail(L"Cannot finish a Windows action icon.");
+        fail(L"Không hoàn tất được biểu tượng hành động của Windows.",
+             L"Cannot finish a Windows action icon.");
     return icon;
 }
 void place_control(HWND w, int id, int x, int y, int width, int height) {
@@ -316,7 +318,12 @@ struct Settings {
                     dialog.hwndOwner = w;
                     dialog.lpstrFile = filename;
                     dialog.nMaxFile = 32768;
-                    dialog.lpstrFilter = L"Zalo (Zalo.exe)\0Zalo.exe\0Executables (*.exe)\0*.exe\0";
+                    std::wstring filter = std::wstring(L"Zalo (Zalo.exe)") + L'\0' + L"Zalo.exe" +
+                                          L'\0' +
+                                          tr(self->config, L"Tệp chạy (*.exe)",
+                                             L"Executables (*.exe)") +
+                                          L'\0' + L"*.exe" + L'\0' + L'\0';
+                    dialog.lpstrFilter = filter.c_str();
                     dialog.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
                     if (GetOpenFileNameW(&dialog)) {
                         if (std::none_of(self->installations.begin(), self->installations.end(),
@@ -396,7 +403,8 @@ struct Main {
                 DeleteObject(banner_en);
             if (banner_vi)
                 DeleteObject(banner_vi);
-            fail(L"Cannot load the embedded application banner.");
+            fail(L"Không tải được ảnh băng rôn có sẵn của ứng dụng.",
+                 L"Cannot load the embedded application banner.");
         }
     }
     ~Main() {
@@ -466,11 +474,12 @@ struct Main {
             SHSTOCKICONINFO info{};
             info.cbSize = sizeof(info);
             if (FAILED(SHGetStockIconInfo(SIID_FOLDEROPEN, SHGSI_ICON | SHGSI_LARGEICON, &info)))
-                fail(L"Cannot load the Windows folder icon.");
+                fail(L"Không tải được biểu tượng thư mục của Windows.",
+                     L"Cannot load the Windows folder icon.");
             folder = static_cast<HICON>(CopyImage(info.hIcon, IMAGE_ICON, size, size, 0));
             DestroyIcon(info.hIcon);
             if (!folder)
-                fail(error_text(L"Size folder icon"));
+            fail(error_text(say(L"Chỉnh cỡ biểu tượng thư mục", L"Size folder icon")));
         } catch (...) {
             DestroyIcon(manage);
             throw;
@@ -502,7 +511,7 @@ struct Main {
                                    CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, w, nullptr,
                                    GetModuleHandleW(nullptr), nullptr);
         if (!tooltips)
-            fail(error_text(L"Create action tooltips"));
+            fail(error_text(say(L"Tạo chú giải cho các hành động", L"Create action tooltips")));
         SendMessageW(tooltips, TTM_SETMAXTIPWIDTH, 0, MulDiv(420, window_dpi(w), 96));
         for (int id : {IDC_SETTINGS, IDC_OPEN_ZALO, IDC_PATHS}) {
             TOOLINFOW tool{};
@@ -512,7 +521,8 @@ struct Main {
             tool.uId = reinterpret_cast<UINT_PTR>(GetDlgItem(w, id));
             tool.lpszText = LPSTR_TEXTCALLBACKW;
             if (!SendMessageW(tooltips, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&tool)))
-                fail(L"Cannot add an action tooltip.");
+                fail(L"Không thêm được chú giải hành động.",
+                     L"Cannot add an action tooltip.");
         }
     }
     void select_path(HWND w) const {
@@ -573,6 +583,15 @@ struct Main {
                               std::wstring(APP_VERSION_W) + L").";
                 MessageBoxW(w, latest.c_str(), L"ZaloSnooze", MB_OK | MB_ICONINFORMATION);
             }
+            return;
+        }
+        if (!interactive) {
+            // A quiet check only announces the version in the status line; Help > Check for
+            // updates downloads it after the user confirms.
+            this->result = tr(config, L"Bản ", L"Version ") + result.version +
+                           tr(config, L" đã phát hành. Vào Trợ giúp > Kiểm tra cập nhật để cài.",
+                                    L" is available. Use Help > Check for updates to install it.");
+            refresh(w);
             return;
         }
         auto question = tr(config, L"Bản ", L"Version ") + result.version +
@@ -914,6 +933,7 @@ void configure_startup(HWND owner, const Paths& paths, Config& config, bool enab
     ConfigLock settings(paths.config);
     config = Config{};
     config.load(paths.config);
+    set_language(config.language);
     std::vector<ZaloStartupEntry> zalo;
     if (enabled) {
         zalo = find_zalo_startup(config.resolved(paths));
@@ -958,10 +978,11 @@ void configure_startup(HWND owner, const Paths& paths, Config& config, bool enab
 int show_gui(const Paths& paths) {
     ConfigLock lock(paths.config);
     Main main(paths);
+    set_language(main.config.language);
     auto result = DialogBoxParamW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDD_MAIN), nullptr,
                                   Main::proc, reinterpret_cast<LPARAM>(&main));
     if (result == -1)
-        fail(error_text(L"Open settings window"));
+        fail(error_text(say(L"Mở cửa sổ cài đặt", L"Open settings window")));
     return static_cast<int>(result);
 }
 } // namespace snooze

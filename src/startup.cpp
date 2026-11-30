@@ -52,19 +52,24 @@ void set_approval(bool enabled) {
         auto status = RegCreateKeyExW(HKEY_CURRENT_USER, path.c_str(), 0, nullptr, 0,
                                       KEY_SET_VALUE | KEY_WOW64_64KEY, nullptr, &key, nullptr);
         if (status != ERROR_SUCCESS)
-            fail(error_text(L"Open Windows startup approval", status));
+            fail(error_text(say(L"Mở bản ghi phê duyệt khởi động của Windows",
+                                 L"Open Windows startup approval"),
+                             status));
         status = RegSetValueExW(key, L"ZaloSnooze", 0, REG_BINARY, data.data(),
                                 static_cast<DWORD>(data.size()));
         RegCloseKey(key);
         if (status != ERROR_SUCCESS)
-            fail(error_text(L"Change Windows startup approval", status));
+            fail(error_text(say(L"Thay đổi bản ghi phê duyệt khởi động của Windows",
+                                 L"Change Windows startup approval"),
+                             status));
     }
 }
 
 void verify_startup_owner(const Paths& paths) {
     auto current = startup_command();
     if (!current.empty() && !equal(current, quote_arg(paths.exe.wstring()) + L" --startup"))
-        fail(L"Another ZaloSnooze copy owns startup. Disable it there before enabling this copy.");
+        fail(L"Một bản ZaloSnooze khác đang nắm tự khởi động. Tắt ở bản đó trước khi bật bản này.",
+             L"Another ZaloSnooze copy owns startup. Disable it there before enabling this copy.");
 }
 
 // True when the entry belongs to the Zalo builds this copy manages: either one of the resolved
@@ -166,22 +171,25 @@ void write_zalo_backup(const std::vector<ZaloBackup>& entries) {
 void require_standard_user() {
     Handle token;
     if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token.value))
-        fail(error_text(L"Read startup privileges"));
+        fail(error_text(say(L"Đọc quyền khởi động", L"Read startup privileges")));
     TOKEN_ELEVATION elevation{};
     DWORD size = sizeof(elevation);
     if (!GetTokenInformation(token.value, TokenElevation, &elevation, size, &size))
-        fail(error_text(L"Read startup privileges"));
+        fail(error_text(say(L"Đọc quyền khởi động", L"Read startup privileges")));
     if (elevation.TokenIsElevated)
-        fail(L"Startup changes must run without administrator rights. Reopen ZaloSnooze normally.");
+        fail(L"Thay đổi tự khởi động phải chạy khi không có quyền quản trị. Hãy mở lại ZaloSnooze "
+             L"như thông thường.",
+             L"Startup changes must run without administrator rights. Reopen ZaloSnooze normally.");
 }
 
 StartupLock::StartupLock() {
     mutex.value = CreateMutexW(nullptr, FALSE, L"Global\\ZaloSnooze.Startup");
     if (!mutex.value)
-        fail(error_text(L"Create startup lock"));
+        fail(error_text(say(L"Tạo khóa khởi động", L"Create startup lock")));
     DWORD wait = WaitForSingleObject(mutex.value, 0);
     if (wait != WAIT_OBJECT_0 && wait != WAIT_ABANDONED)
-        fail(L"Another startup change is in progress. Try again shortly.");
+        fail(L"Một thay đổi tự khởi động khác đang diễn ra. Thử lại sau một lát.",
+             L"Another startup change is in progress. Try again shortly.");
 }
 
 StartupLock::~StartupLock() {
@@ -194,7 +202,7 @@ std::wstring startup_command() {
     if (status == ERROR_FILE_NOT_FOUND || status == ERROR_PATH_NOT_FOUND)
         return {};
     if (status != ERROR_SUCCESS)
-        fail(error_text(L"Read startup registration", status));
+        fail(error_text(say(L"Đọc đăng ký khởi động", L"Read startup registration"), status));
     DWORD type = 0, size = 0;
     status = RegQueryValueExW(key, L"ZaloSnooze", nullptr, &type, nullptr, &size);
     if (status == ERROR_FILE_NOT_FOUND) {
@@ -203,12 +211,13 @@ std::wstring startup_command() {
     }
     if (status != ERROR_SUCCESS) {
         RegCloseKey(key);
-        fail(error_text(L"Read startup value", status));
+        fail(error_text(say(L"Đọc giá trị khởi động", L"Read startup value"), status));
     }
     if ((type != REG_SZ && type != REG_EXPAND_SZ) || size < sizeof(wchar_t) || size > 65536 ||
         size % sizeof(wchar_t)) {
         RegCloseKey(key);
-        fail(L"Startup registration has an unsupported format; leaving it untouched.");
+        fail(L"Đăng ký khởi động có định dạng không được hỗ trợ; để nguyên.",
+             L"Startup registration has an unsupported format; leaving it untouched.");
     }
     std::wstring value(size / sizeof(wchar_t), L'\0');
     DWORD read_type = 0, read_size = size;
@@ -216,10 +225,11 @@ std::wstring startup_command() {
                               reinterpret_cast<BYTE*>(value.data()), &read_size);
     RegCloseKey(key);
     if (status != ERROR_SUCCESS)
-        fail(error_text(L"Read startup command", status));
+        fail(error_text(say(L"Đọc lệnh khởi động", L"Read startup command"), status));
     if (read_type != type || read_size != size || value.back() != L'\0' ||
         value.find(L'\0') != value.size() - 1 || value.size() == 1)
-        fail(L"Startup registration is invalid or changed; leaving it untouched.");
+        fail(L"Đăng ký khởi động không hợp lệ hoặc đã thay đổi; để nguyên.",
+             L"Startup registration is invalid or changed; leaving it untouched.");
     value.pop_back();
     return type == REG_EXPAND_SZ ? expand(value) : value;
 }
@@ -255,7 +265,7 @@ void set_startup(const Paths& paths, bool enabled) {
     auto status = RegCreateKeyExW(HKEY_CURRENT_USER, run_key, 0, nullptr, 0, KEY_SET_VALUE, nullptr,
                                   &key, nullptr);
     if (status != ERROR_SUCCESS)
-        fail(error_text(L"Open startup settings", status));
+        fail(error_text(say(L"Mở khóa cài đặt khởi động", L"Open startup settings"), status));
     if (enabled)
         status = RegSetValueExW(key, L"ZaloSnooze", 0, REG_SZ,
                                 reinterpret_cast<const BYTE*>(expected.c_str()),
@@ -267,7 +277,7 @@ void set_startup(const Paths& paths, bool enabled) {
     }
     RegCloseKey(key);
     if (status != ERROR_SUCCESS)
-        fail(error_text(L"Change startup", status));
+        fail(error_text(say(L"Thay đổi cài đặt khởi động", L"Change startup"), status));
 }
 
 std::vector<ZaloStartupEntry> find_zalo_startup(const Config& targets) {
@@ -308,7 +318,7 @@ void disable_zalo_startup(const std::vector<ZaloStartupEntry>& entries) {
         HKEY key = nullptr;
         if (RegOpenKeyExW(HKEY_CURRENT_USER, run_key, 0,
                           KEY_QUERY_VALUE | KEY_SET_VALUE | entry.view, &key) != ERROR_SUCCESS)
-            fail(error_text(L"Open Zalo startup entry"));
+            fail(error_text(say(L"Mở mục khởi động của Zalo", L"Open Zalo startup entry")));
         DWORD type = 0, size = 0;
         auto status = RegQueryValueExW(key, entry.name.c_str(), nullptr, &type, nullptr, &size);
         std::vector<BYTE> data(size);
@@ -327,7 +337,7 @@ void disable_zalo_startup(const std::vector<ZaloStartupEntry>& entries) {
         status = RegDeleteValueW(key, entry.name.c_str());
         RegCloseKey(key);
         if (status != ERROR_SUCCESS && status != ERROR_FILE_NOT_FOUND)
-            fail(error_text(L"Disable Zalo startup", status));
+            fail(error_text(say(L"Tắt mục khởi động của Zalo", L"Disable Zalo startup"), status));
     }
     write_zalo_backup(backup);
 }
@@ -345,7 +355,7 @@ int restore_zalo_startup() {
         if (RegCreateKeyExW(HKEY_CURRENT_USER, run_key, 0, nullptr, 0,
                             KEY_QUERY_VALUE | KEY_SET_VALUE, nullptr, &key, nullptr) !=
             ERROR_SUCCESS)
-            fail(error_text(L"Open startup settings"));
+            fail(error_text(say(L"Mở khóa cài đặt khởi động", L"Open startup settings")));
         DWORD type = 0, size = 0;
         auto status = RegQueryValueExW(key, record.name.c_str(), nullptr, &type, nullptr, &size);
         // A value that exists again belongs to the user or to a fresh Zalo install, so it wins.
@@ -375,7 +385,8 @@ void apply_startup(const Paths& paths, Config& config, bool enabled) {
     if (enabled) {
         auto resolved = updated.resolved(paths);
         if (resolved.executables.empty() && resolved.processes.empty())
-            fail(L"Zalo was not found. Choose its location first.");
+            fail(L"Không tìm thấy Zalo. Hãy chọn vị trí của nó trước.",
+                 L"Zalo was not found. Choose its location first.");
     }
     updated.launch_at_startup = enabled;
     updated.save(paths.config);
@@ -383,7 +394,9 @@ void apply_startup(const Paths& paths, Config& config, bool enabled) {
         set_startup(paths, enabled);
         set_approval(enabled);
         if (enabled && !startup_enabled(paths))
-            fail(L"Windows has not enabled ZaloSnooze startup. Check Windows Settings > Apps > "
+            fail(L"Windows chưa bật tự khởi động cho ZaloSnooze. Kiểm tra Cài đặt Windows > Ứng "
+                 L"dụng > Khởi động.",
+                 L"Windows has not enabled ZaloSnooze startup. Check Windows Settings > Apps > "
                  L"Startup.");
     } catch (...) {
         updated.launch_at_startup = startup_registered(paths);

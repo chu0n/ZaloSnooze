@@ -28,7 +28,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     bool quiet = false;
     try {
         if (!arguments)
-            fail(L"Cannot read command line.");
+            fail(L"Không đọc được dòng lệnh.", L"Cannot read command line.");
         Paths paths = Paths::for_executable(executable_path());
         if (count == 1 || (count == 2 && std::wstring(arguments[1]) == L"--settings"))
             return show_gui(paths);
@@ -48,7 +48,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
                 updates = option.substr(10) == L"1";
                 updates_given = true;
             } else
-                fail(L"Unknown option: " + option);
+                fail(say(L"Tùy chọn không rõ: ", L"Unknown option: ") + option);
         }
         if (command == L"--uninstall-user") {
             require_standard_user();
@@ -64,9 +64,10 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         }
         if (command == L"--install-options") {
             if (!taskbar_given && !updates_given)
-                fail(L"No install options were given.");
+                fail(L"Không có tùy chọn cài đặt nào.", L"No install options were given.");
             Config updated;
             updated.load(paths.config);
+            set_language(updated.language);
             if (taskbar_given)
                 updated.minimize_to_taskbar = taskbar;
             if (updates_given)
@@ -80,9 +81,12 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             return 0;
         }
         if (count != 2)
-            fail(L"Unknown command. Use --settings, --run, --startup, --enable-startup, "
+            fail(L"Lệnh không rõ. Dùng --settings, --run, --startup, --enable-startup, "
+                 L"--restore-zalo-startup, hoặc --uninstall-user.",
+                 L"Unknown command. Use --settings, --run, --startup, --enable-startup, "
                  L"--restore-zalo-startup, or --uninstall-user.");
         config.load(paths.config);
+        set_language(config.language);
         if (command == L"--run")
             return run_watcher(config, paths);
         if (command == L"--startup") {
@@ -90,7 +94,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
                 return 0;
             return run_watcher(config, paths, true);
         }
-        fail(L"Unknown command. Open ZaloSnooze without arguments for settings.");
+        fail(L"Lệnh không rõ. Mở ZaloSnooze không kèm tham số để vào phần cài đặt.",
+             L"Unknown command. Open ZaloSnooze without arguments for settings.");
     } catch (const std::exception& error) {
         if (!quiet)
             MessageBoxW(nullptr, wide(error.what()).c_str(), L"ZaloSnooze", MB_OK | MB_ICONERROR);

@@ -10,13 +10,25 @@
 #include <iterator>
 
 namespace snooze {
+namespace {
+std::wstring message_language = L"vi";
+}
+void set_language(const std::wstring& language) {
+    message_language = language == L"en" ? L"en" : L"vi";
+}
+std::wstring say(const std::wstring& vi, const std::wstring& en) {
+    return message_language == L"en" ? en : vi;
+}
+[[noreturn]] void fail(const std::wstring& vi, const std::wstring& en) {
+    fail(say(vi, en));
+}
 std::wstring wide(const std::string& text, UINT page) {
     if (text.empty())
         return {};
     int n = MultiByteToWideChar(page, page == CP_UTF8 ? MB_ERR_INVALID_CHARS : 0, text.data(),
                                 static_cast<int>(text.size()), nullptr, 0);
     if (!n)
-        fail(L"Invalid text encoding.");
+        fail(L"Mã hóa văn bản không hợp lệ.", L"Invalid text encoding.");
     std::wstring result(n, L'\0');
     MultiByteToWideChar(page, page == CP_UTF8 ? MB_ERR_INVALID_CHARS : 0, text.data(),
                         static_cast<int>(text.size()), result.data(), n);
@@ -28,7 +40,7 @@ std::string utf8(const std::wstring& text) {
     int n = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, text.data(),
                                 static_cast<int>(text.size()), nullptr, 0, nullptr, nullptr);
     if (!n)
-        throw std::runtime_error("Invalid Unicode text.");
+        fail(L"Văn bản Unicode không hợp lệ.", L"Invalid Unicode text.");
     std::string result(n, '\0');
     WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), result.data(), n,
                         nullptr, nullptr);
@@ -63,10 +75,10 @@ bool equal(const std::wstring& a, const std::wstring& b) {
 std::wstring expand(const std::wstring& value) {
     DWORD size = ExpandEnvironmentStringsW(value.c_str(), nullptr, 0);
     if (!size)
-        fail(error_text(L"Expand path"));
+        fail(error_text(say(L"Mở rộng đường dẫn", L"Expand path")));
     std::wstring result(size, L'\0');
     if (!ExpandEnvironmentStringsW(value.c_str(), result.data(), size))
-        fail(error_text(L"Expand path"));
+        fail(error_text(say(L"Mở rộng đường dẫn", L"Expand path")));
     result.resize(size - 1);
     return result;
 }
@@ -74,7 +86,7 @@ fs::path executable_path() {
     std::wstring path(32768, L'\0');
     DWORD n = GetModuleFileNameW(nullptr, path.data(), static_cast<DWORD>(path.size()));
     if (!n || n == path.size())
-        fail(error_text(L"Find executable"));
+        fail(error_text(say(L"Tìm tệp chương trình", L"Find executable")));
     path.resize(n);
     return path;
 }
@@ -82,7 +94,7 @@ fs::path local_data() {
     PWSTR path = nullptr;
     HRESULT hr = SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &path);
     if (FAILED(hr))
-        fail(L"Cannot locate your Local AppData folder.");
+        fail(L"Không tìm thấy thư mục AppData cục bộ.", L"Cannot locate your Local AppData folder.");
     fs::path result(path);
     CoTaskMemFree(path);
     return result / L"ZaloSnooze";
@@ -111,22 +123,22 @@ std::wstring read_text(const fs::path& path) {
         DWORD error = GetLastError();
         if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND)
             return {};
-        fail(error_text(L"Read " + path.wstring(), error));
+        fail(error_text(say(L"Đọc ", L"Read ") + path.wstring(), error));
     }
     LARGE_INTEGER size{};
     if (!GetFileSizeEx(file.value, &size))
-        fail(error_text(L"Read file size"));
+        fail(error_text(say(L"Đọc kích thước tệp", L"Read file size")));
     if (size.QuadPart > 2 * 1024 * 1024)
-        fail(L"Configuration file exceeds 2 MB.");
+        fail(L"Tệp cấu hình vượt quá 2 MB.", L"Configuration file exceeds 2 MB.");
     std::string bytes(static_cast<size_t>(size.QuadPart), '\0');
     DWORD count = 0;
     if (!ReadFile(file.value, bytes.data(), static_cast<DWORD>(bytes.size()), &count, nullptr) ||
         count != bytes.size())
-        fail(error_text(L"Read configuration"));
+        fail(error_text(say(L"Đọc tệp cấu hình", L"Read configuration")));
     if (bytes.size() >= 2 && static_cast<unsigned char>(bytes[0]) == 0xff &&
         static_cast<unsigned char>(bytes[1]) == 0xfe) {
         if ((bytes.size() - 2) % 2)
-            fail(L"Invalid UTF-16 configuration.");
+            fail(L"Tệp cấu hình UTF-16 không hợp lệ.", L"Invalid UTF-16 configuration.");
         std::wstring result((bytes.size() - 2) / 2, L'\0');
         memcpy(result.data(), bytes.data() + 2, bytes.size() - 2);
         return result;
@@ -147,31 +159,34 @@ void write_atomic(const fs::path& path, const std::wstring& text) {
         Handle file(CreateFileW(temp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW,
                                 FILE_ATTRIBUTE_NORMAL, nullptr));
         if (file.value == INVALID_HANDLE_VALUE)
-            fail(error_text(L"Save settings. Move portable app to a writable folder if necessary"));
+            fail(error_text(say(L"Lưu cài đặt. Nếu cần, chuyển bản portable sang thư mục có thể "
+                                L"ghi",
+                                L"Save settings. Move portable app to a writable folder if "
+                                L"necessary")));
         std::string bytes = "\xef\xbb\xbf" + utf8(text);
         DWORD count = 0;
         if (!WriteFile(file.value, bytes.data(), static_cast<DWORD>(bytes.size()), &count,
                        nullptr) ||
             count != bytes.size() || !FlushFileBuffers(file.value))
-            fail(error_text(L"Write settings"));
+            fail(error_text(say(L"Ghi cài đặt", L"Write settings")));
         CloseHandle(file.value);
         file.value = nullptr;
         DWORD attributes = GetFileAttributesW(path.c_str());
         if (attributes == INVALID_FILE_ATTRIBUTES) {
             auto error = GetLastError();
             if (error != ERROR_FILE_NOT_FOUND && error != ERROR_PATH_NOT_FOUND)
-                fail(error_text(L"Read settings", error));
+                fail(error_text(say(L"Đọc cài đặt", L"Read settings"), error));
             if (!MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_WRITE_THROUGH))
-                fail(error_text(L"Replace settings"));
+                fail(error_text(say(L"Thay tệp cài đặt", L"Replace settings")));
         } else if (!ReplaceFileW(path.c_str(), temp.c_str(), nullptr,
                                  REPLACEFILE_IGNORE_MERGE_ERRORS, nullptr, nullptr)) {
             // Some file systems cannot replace in place; fall back and accept the new file.
             auto error = GetLastError();
             if (error != ERROR_NOT_SUPPORTED && error != ERROR_INVALID_FUNCTION)
-                fail(error_text(L"Replace settings", error));
+                fail(error_text(say(L"Thay tệp cài đặt", L"Replace settings"), error));
             if (!MoveFileExW(temp.c_str(), path.c_str(),
                              MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-                fail(error_text(L"Replace settings"));
+                fail(error_text(say(L"Thay tệp cài đặt", L"Replace settings")));
         }
     } catch (...) {
         DeleteFileW(temp.c_str());
@@ -203,7 +218,8 @@ std::vector<std::wstring> split_list(const std::wstring& value) {
             item += c;
     }
     if (quoted)
-        fail(L"Unclosed quote in configuration list.");
+        fail(L"Danh sách cấu hình có dấu ngoặc kép chưa đóng.",
+             L"Unclosed quote in configuration list.");
     add();
     return result;
 }
@@ -363,7 +379,7 @@ void open_target(HWND owner, const std::wstring& target) {
     auto result = reinterpret_cast<INT_PTR>(
         ShellExecuteW(owner, L"open", target.c_str(), nullptr, nullptr, SW_SHOWNORMAL));
     if (result <= 32)
-        fail(L"Windows could not open: " + target);
+        fail(say(L"Windows không mở được: ", L"Windows could not open: ") + target);
 }
 Paths Paths::for_executable(const fs::path& exe) {
     Paths result;
@@ -381,10 +397,12 @@ ConfigLock::ConfigLock(const fs::path& path) {
         std::to_wstring(std::hash<std::wstring>{}(lower(fs::weakly_canonical(path).wstring())));
     mutex.value = CreateMutexW(nullptr, FALSE, name.c_str());
     if (!mutex.value)
-        fail(error_text(L"Lock settings"));
+        fail(error_text(say(L"Khóa cài đặt", L"Lock settings")));
     auto wait = WaitForSingleObject(mutex.value, 0);
     if (wait != WAIT_OBJECT_0 && wait != WAIT_ABANDONED)
-        fail(L"Settings are already open for this configuration. Close the editor or finish setup, "
+        fail(L"Cài đặt của cấu hình này đang được mở. Đóng trình chỉnh sửa hoặc hoàn tất thiết "
+             L"lập, rồi thử lại.",
+             L"Settings are already open for this configuration. Close the editor or finish setup, "
              L"then try again.");
 }
 ConfigLock::~ConfigLock() {
@@ -394,7 +412,8 @@ static int positive(const std::wstring& value, int maximum = 86400) {
     size_t end = 0;
     int n = std::stoi(value, &end);
     if (end != value.size() || n <= 0 || n > maximum)
-        fail(L"Value must be a positive integer within its documented limit.");
+        fail(L"Giá trị phải là số nguyên dương trong giới hạn cho phép.",
+             L"Value must be a positive integer within its documented limit.");
     return n;
 }
 static std::wstring unquote(std::wstring value) {
@@ -453,19 +472,22 @@ void Config::validate() const {
     for (const auto& path : executables)
         if (!equal(fs::path(expand(path)).extension().wstring(), L".exe") ||
             path.find_first_of(L"\r\n\"") != std::wstring::npos)
-            fail(L"Each Zalo path must name an .exe file without quotes or newlines.");
+            fail(L"Mỗi đường dẫn Zalo phải là tệp .exe, không chứa dấu ngoặc kép hay xuống dòng.",
+                 L"Each Zalo path must name an .exe file without quotes or newlines.");
     for (const auto& name : processes)
         if (name.find_first_of(L"\\/:\r\n\"") != std::wstring::npos)
-            fail(L"Process overrides must be file names, not paths.");
+            fail(L"ProcessName phải là tên tệp, không phải đường dẫn.",
+                 L"Process overrides must be file names, not paths.");
     if (window_class.find_first_of(L"\r\n\"") != std::wstring::npos ||
         log_file.find_first_of(L"\r\n\"") != std::wstring::npos)
-        fail(L"Settings cannot contain quotes or newlines.");
+        fail(L"Cài đặt không được chứa dấu ngoặc kép hay xuống dòng.",
+             L"Settings cannot contain quotes or newlines.");
     positive(std::to_wstring(grace));
     positive(std::to_wstring(maximum));
     positive(std::to_wstring(min_width), 10000);
     positive(std::to_wstring(min_height), 10000);
     if (language != L"vi" && language != L"en" && language != L"both")
-        fail(L"Unsupported language.");
+        fail(L"Ngôn ngữ không được hỗ trợ.", L"Unsupported language.");
 }
 void Config::save(const fs::path& path) const {
     validate();
@@ -529,7 +551,8 @@ Config Config::resolved(const Paths& paths) const {
         auto log_path = fs::weakly_canonical(result.log_file);
         auto protected_file = [&](const fs::path& file) {
             if (equal(log_path.wstring(), fs::weakly_canonical(file).wstring()))
-                fail(L"Diagnostic logs cannot overwrite settings or application files.");
+                fail(L"Nhật ký chẩn đoán không được ghi đè tệp cài đặt hay tệp của ứng dụng.",
+                     L"Diagnostic logs cannot overwrite settings or application files.");
         };
         protected_file(paths.config);
         protected_file(paths.exe);

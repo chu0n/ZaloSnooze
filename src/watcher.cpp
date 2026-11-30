@@ -70,7 +70,7 @@ struct Watcher {
         processes.clear();
         Handle snapshot(CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0));
         if (snapshot.value == INVALID_HANDLE_VALUE)
-            fail(error_text(L"List processes"));
+            fail(error_text(say(L"Liệt kê tiến trình", L"List processes")));
         PROCESSENTRY32W entry{};
         entry.dwSize = sizeof(entry);
         if (!Process32FirstW(snapshot.value, &entry))
@@ -230,7 +230,7 @@ struct Watcher {
         seen.clear();
         rejected.clear();
         if (!EnumWindows(enumerate, reinterpret_cast<LPARAM>(this)))
-            fail(error_text(L"Inspect windows"));
+        fail(error_text(say(L"Kiểm tra các cửa sổ", L"Inspect windows")));
         for (auto i = windows.begin(); i != windows.end();) {
             if (!seen.count(i->first)) {
                 i = windows.erase(i);
@@ -329,7 +329,7 @@ Watcher* Watcher::active = nullptr;
 int run_watcher(const Config& config, const Paths& paths, bool automatic_startup) {
     Handle mutex(CreateMutexW(nullptr, FALSE, L"Local\\ZaloSnooze.Watcher"));
     if (!mutex.value)
-        fail(error_text(L"Create watcher lock"));
+        fail(error_text(say(L"Tạo khóa theo dõi", L"Create watcher lock")));
     DWORD wait = WaitForSingleObject(mutex.value, 0);
     if (wait != WAIT_OBJECT_0 && wait != WAIT_ABANDONED)
         return 3;
@@ -340,8 +340,10 @@ int run_watcher(const Config& config, const Paths& paths, bool automatic_startup
         }
     } release{mutex.value};
     auto resolved = config.resolved(paths);
+    set_language(resolved.language);
     if (resolved.executables.empty() && resolved.processes.empty())
-        fail(L"Zalo was not found. Open Settings and choose Zalo.exe.");
+        fail(L"Không tìm thấy Zalo. Mở Cài đặt và chọn Zalo.exe.",
+             L"Zalo was not found. Open Settings and choose Zalo.exe.");
     Watcher watcher(std::move(resolved));
     if (automatic_startup) {
         bool waited = false;
@@ -369,8 +371,10 @@ int run_watcher(const Config& config, const Paths& paths, bool automatic_startup
         Config current;
         current.load(paths.config);
         watcher.config = current.resolved(paths);
+        set_language(watcher.config.language);
         if (watcher.config.executables.empty() && watcher.config.processes.empty())
-            fail(L"Zalo was not found. Open Settings and choose Zalo.exe.");
+            fail(L"Không tìm thấy Zalo. Mở Cài đặt và chọn Zalo.exe.",
+                 L"Zalo was not found. Open Settings and choose Zalo.exe.");
     }
     return watcher.run();
 }
